@@ -123,7 +123,7 @@
       <div>
         <h1 class="text-xl font-bold tracking-tight flex items-center gap-2">
           <span>🌱 FazendaGestão Pro</span>
-          <span class="text-xs bg-emerald-700 px-2 py-0.5 rounded-full font-normal">v3.3 • Quebra vs Sobra, Baias & MAPA</span>
+          <span class="text-xs bg-emerald-700 px-2 py-0.5 rounded-full font-normal">v3.4 • Quebra vs Sobra, Baias & MAPA</span>
         </h1>
         <p class="text-xs text-emerald-200">Gestão de Cafezal, Balança, Armazenagem por Baia/Local & Auditoria MAPA</p>
       </div>
@@ -170,8 +170,9 @@
     <div id="print-header" class="print-only-header">
       <div class="flex justify-between items-end">
         <div>
-          <h1 class="text-xl font-bold text-emerald-900">🌱 FazendaGestão Pro — Relatório</h1>
-          <p id="print-tab-title" class="text-sm font-semibold text-gray-700">Visão Geral</p>
+          <h1 id="print-farm-name" class="text-xl font-bold text-emerald-900">🌱 Fazenda</h1>
+          <p id="print-owner-name" class="text-xs font-semibold text-gray-800"></p>
+          <p id="print-tab-title" class="text-xs font-medium text-gray-600 mt-0.5">Visão Geral</p>
         </div>
         <div id="print-date" class="text-xs text-gray-600"></div>
       </div>
@@ -698,11 +699,25 @@
 
   <!-- Modal de Configuração de Impressão / PDF -->
   <div id="print-config-modal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-    <div class="bg-white text-gray-900 rounded-xl shadow-2xl max-w-md w-full p-5 space-y-4 border border-gray-200">
+    <div class="bg-white text-gray-900 rounded-xl shadow-2xl max-w-md w-full p-5 space-y-4 border border-gray-200 max-h-[90vh] overflow-y-auto">
       <div class="flex items-center justify-between border-b pb-2">
         <h3 class="text-lg font-bold text-emerald-900">🖨️ Configurar Impressão / PDF</h3>
         <button onclick="closePrintModal()" class="text-gray-500 hover:text-gray-800 font-bold text-lg px-2">✕</button>
       </div>
+
+      <!-- Identificação da Fazenda e Proprietário no Cabeçalho Impresso -->
+      <div class="p-3 bg-emerald-50 border border-emerald-200 rounded-lg space-y-2.5 text-sm">
+        <div class="font-bold text-xs text-emerald-900 uppercase tracking-wide">Cabeçalho do Relatório Impresso</div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-700 mb-0.5">Nome da Fazenda</label>
+          <input type="text" id="print-cfg-fazenda" placeholder="Ex: Fazenda Boa Esperança" class="w-full border rounded-lg p-1.5 text-sm bg-white" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-700 mb-0.5">Nome do Proprietário</label>
+          <input type="text" id="print-cfg-proprietario" placeholder="Ex: João da Silva" class="w-full border rounded-lg p-1.5 text-sm bg-white" />
+        </div>
+      </div>
+
       <p class="text-xs text-gray-600">Marque as seções que deseja incluir no relatório impresso ou no PDF:</p>
       <div class="space-y-2 text-sm">
         <label class="flex items-center gap-2 p-2 rounded border hover:bg-emerald-50 cursor-pointer">
@@ -776,6 +791,10 @@
     ];
 
     const defaultData = {
+      configFazenda: {
+        nomeFazenda: 'Fazenda Exemplo',
+        proprietario: 'Nome do Proprietário'
+      },
       locaisEstoque: [
         { id: 'loc1', nome: 'Galpão de Adubos - Sede', desc: 'Estrados de madeira, baias numeradas 01 a 05' },
         { id: 'loc2', nome: 'Almoxarifado Central', desc: 'Prateleiras e boxes fechados para micros/foliares' },
@@ -886,6 +905,12 @@
     function normalizeState(raw) {
       const s = raw && typeof raw === 'object' ? raw : {};
       return {
+        configFazenda: (s.configFazenda && typeof s.configFazenda === 'object')
+          ? {
+              nomeFazenda: s.configFazenda.nomeFazenda || '',
+              proprietario: s.configFazenda.proprietario || ''
+            }
+          : { nomeFazenda: '', proprietario: '' },
         locaisEstoque: Array.isArray(s.locaisEstoque) && s.locaisEstoque.length ? s.locaisEstoque : defaultData.locaisEstoque,
         fornecedores: Array.isArray(s.fornecedores) ? s.fornecedores : [],
         fichas: Array.isArray(s.fichas) ? s.fichas : [],
@@ -907,6 +932,12 @@
     })();
 
     let currentAttachment = null;
+
+    function getLocalTodayISO() {
+      const now = new Date();
+      const offset = now.getTimezoneOffset() * 60000;
+      return new Date(now.getTime() - offset).toISOString().slice(0, 10);
+    }
 
     function saveState() {
       try {
@@ -958,7 +989,6 @@
         loc.nome = nome;
         loc.desc = desc;
 
-        // Propaga o novo nome do armazém para os lotes, saídas e transferências vinculados
         if (oldNome !== nome) {
           state.recebimentos.forEach(r => {
             if (r.localEstoque === oldNome) r.localEstoque = nome;
@@ -1256,7 +1286,7 @@
       state.recebimentos.unshift(novo);
       currentAttachment = null;
       document.getElementById('form-balanca').reset();
-      document.getElementById('rec-data').valueAsDate = new Date();
+      document.getElementById('rec-data').value = getLocalTodayISO();
       document.getElementById('rec-anexo-status').textContent = 'Nenhum arquivo anexado';
       calcRecebimentoPreview();
       saveState();
@@ -1269,15 +1299,24 @@
       const forn = state.fornecedores.find(f => f.id === r.fornecedorId)?.nome || 'Fornecedor';
       const tipoVar = r.difKg < 0 ? 'Quebra' : (r.difKg > 0 ? 'Sobra' : 'Exato');
       const sinal = r.difKg > 0 ? '+' : '';
-      const msg = `*CONFERÊNCIA DE BALANÇA - FAZENDAGESTÃO PRO*\n` +
-        `📅 Data: ${r.data} | Ticket: ${r.ticket}\n` +
-        `🏭 Fornecedor: ${forn}\n` +
-        `📦 Produto: ${r.produto} (Lote: ${r.lote})\n` +
-        `🏢 Local Estocado: ${r.localEstoque || '-'} | 📍 ${r.baia || '-'}\n` +
-        `📄 NF ${r.nf}: ${r.pesoNF.toLocaleString('pt-BR')} kg\n` +
-        `⚖️ Líquido Balança: ${r.pesoLiquido.toLocaleString('pt-BR')} kg\n` +
-        `📊 Diferença (${tipoVar}): ${sinal}${r.difKg.toFixed(2)} kg (${sinal}${r.difPerc.toFixed(2)}%)\n` +
-        `💰 Custo Efetivo Real: R$ ${(r.custoRealKg * 1000).toFixed(2)}/t\n` +
+      const msg = `*CONFERÊNCIA DE BALANÇA - FAZENDAGESTÃO PRO*
+` +
+        `📅 Data: ${r.data} | Ticket: ${r.ticket}
+` +
+        `🏭 Fornecedor: ${forn}
+` +
+        `📦 Produto: ${r.produto} (Lote: ${r.lote})
+` +
+        `🏢 Local Estocado: ${r.localEstoque || '-'} | 📍 ${r.baia || '-'}
+` +
+        `📄 NF ${r.nf}: ${r.pesoNF.toLocaleString('pt-BR')} kg
+` +
+        `⚖️ Líquido Balança: ${r.pesoLiquido.toLocaleString('pt-BR')} kg
+` +
+        `📊 Diferença (${tipoVar}): ${sinal}${r.difKg.toFixed(2)} kg (${sinal}${r.difPerc.toFixed(2)}%)
+` +
+        `💰 Custo Efetivo Real: R$ ${(r.custoRealKg * 1000).toFixed(2)}/t
+` +
         `🔬 Status Qualidade: ${r.statusQualidade}${r.dataEnvioLab ? ' (Envio Lab: ' + r.dataEnvioLab.split('-').reverse().join('/') + ')' : ''}`;
       window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
     }
@@ -1793,8 +1832,18 @@
         const oldKey = `${r.produto}||${r.localEstoque || 'Local Não Informado'}||${r.baia || 'Sem Baia'}`;
         const newKey = `${r.produto}||${r.localEstoque || 'Local Não Informado'}||${novaBaia}`;
         r.baia = novaBaia;
-        state.saidas.forEach(s => { if (s.stockKey === oldKey) { s.stockKey = newKey; s.baia = novaBaia; } });
-        state.transferencias.forEach(t => { if (t.stockKey === oldKey) { t.stockKey = newKey; t.baia = novaBaia; } });
+        state.saidas.forEach(s => {
+          if (s.recebimentoId === r.id || (!s.recebimentoId && s.stockKey === oldKey)) {
+            s.stockKey = newKey;
+            s.baia = novaBaia;
+          }
+        });
+        state.transferencias.forEach(t => {
+          if (t.recebimentoId === r.id || (!t.recebimentoId && t.stockKey === oldKey)) {
+            t.stockKey = newKey;
+            t.baia = novaBaia;
+          }
+        });
       }
 
       const evalRes = evaluateMAPACompliance(r);
@@ -1887,7 +1936,7 @@
         obs: document.getElementById('saida-obs').value
       });
       e.target.reset();
-      document.getElementById('saida-data').valueAsDate = new Date();
+      document.getElementById('saida-data').value = getLocalTodayISO();
       saveState();
       alert(`Aplicação registrada! Baixado ${qtd} kg de ${stock.localEstoque} (${stock.baia}).`);
     }
@@ -1918,15 +1967,21 @@
         custoMedio
       });
       e.target.reset();
-      document.getElementById('transf-data').valueAsDate = new Date();
+      document.getElementById('transf-data').value = getLocalTodayISO();
       saveState();
 
-      const msg = `*TRANSFERÊNCIA DE INSUMO ENTRE FAZENDAS*\n` +
-        `📅 Data: ${data} | Guia: ${doc || 'S/N'}\n` +
-        `🚚 Destino: ${destino}\n` +
-        `📦 Produto: ${stock.produto}\n` +
-        `🏢 Origem: ${stock.localEstoque} — ${stock.baia}\n` +
-        `⚖️ Quantidade: ${qtd.toLocaleString('pt-BR')} kg\n` +
+      const msg = `*TRANSFERÊNCIA DE INSUMO ENTRE FAZENDAS*
+` +
+        `📅 Data: ${data} | Guia: ${doc || 'S/N'}
+` +
+        `🚚 Destino: ${destino}
+` +
+        `📦 Produto: ${stock.produto}
+` +
+        `🏢 Origem: ${stock.localEstoque} — ${stock.baia}
+` +
+        `⚖️ Quantidade: ${qtd.toLocaleString('pt-BR')} kg
+` +
         `💰 Custo Médio Unitário: R$ ${custoMedio.toFixed(4)}/kg (Total: R$ ${(qtd * custoMedio).toFixed(2)})`;
       window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
     }
@@ -1938,10 +1993,13 @@
         return;
       }
       const linhas = stock.map(s =>
-        `• *${s.localEstoque}* | 📍 *${s.baia}*\n  ↳ ${s.produto}: ${s.liberadoKg.toLocaleString('pt-BR')} kg liberado` +
+        `• *${s.localEstoque}* | 📍 *${s.baia}*
+  ↳ ${s.produto}: ${s.liberadoKg.toLocaleString('pt-BR')} kg liberado` +
         (s.quarentenaKg > 0 ? ` (${s.quarentenaKg.toLocaleString('pt-BR')} kg em quarentena)` : '')
       ).join('\n');
-      const msg = `*MAPA DE ESTOQUE POR LOCAL E BAIA — FAZENDAGESTÃO PRO*\n\n${linhas}`;
+      const msg = `*MAPA DE ESTOQUE POR LOCAL E BAIA — FAZENDAGESTÃO PRO*
+
+${linhas}`;
       window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
     }
 
@@ -2448,9 +2506,12 @@
       const quarentena = state.recebimentos.filter(r => r.statusQualidade === 'Quarentena').length;
       const quebras = state.recebimentos.filter(r => r.difPerc < -0.5).length;
       const sobras = state.recebimentos.filter(r => r.difPerc > 0.5).length;
-      const msg = `*RESUMO EXECUTIVO - FAZENDAGESTÃO PRO*\n` +
-        `⚖️ Cargas Conferidas: ${state.recebimentos.length} (${quebras} quebra(s) e ${sobras} sobra(s) >0,50%)\n` +
-        `🔒 Lotes em Quarentena: ${quarentena}\n` +
+      const msg = `*RESUMO EXECUTIVO - FAZENDAGESTÃO PRO*
+` +
+        `⚖️ Cargas Conferidas: ${state.recebimentos.length} (${quebras} quebra(s) e ${sobras} sobra(s) >0,50%)
+` +
+        `🔒 Lotes em Quarentena: ${quarentena}
+` +
         `📦 Estoque Liberado: ${totalKg.toLocaleString('pt-BR')} kg`;
       window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
     }
@@ -2575,6 +2636,12 @@
         window.print();
         return;
       }
+      // Carrega o nome da fazenda e do proprietário salvos
+      const fazInput = document.getElementById('print-cfg-fazenda');
+      const propInput = document.getElementById('print-cfg-proprietario');
+      if (fazInput) fazInput.value = state.configFazenda?.nomeFazenda || '';
+      if (propInput) propInput.value = state.configFazenda?.proprietario || '';
+
       // Pré-seleciona apenas a aba ativa ao abrir
       const activeTabBtn = document.querySelector('.tab-btn.active');
       const activeId = activeTabBtn ? activeTabBtn.id.replace('tab-', '') : 'dashboard';
@@ -2597,6 +2664,14 @@
     }
 
     function executeConfiguredPrint() {
+      // Salva nome da fazenda e do proprietário no estado e no localStorage
+      const nomeFazenda = (document.getElementById('print-cfg-fazenda')?.value || '').trim();
+      const proprietario = (document.getElementById('print-cfg-proprietario')?.value || '').trim();
+      state.configFazenda = { nomeFazenda, proprietario };
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (err) {}
+
       const sections = [
         { key: 'dashboard', label: 'Visão Geral' },
         { key: 'balanca', label: 'Balança & Recebimento' },
@@ -2638,8 +2713,16 @@
         return;
       }
 
+      const farmEl = document.getElementById('print-farm-name');
+      const ownerEl = document.getElementById('print-owner-name');
       const titleEl = document.getElementById('print-tab-title');
       const dateEl = document.getElementById('print-date');
+
+      if (farmEl) farmEl.textContent = nomeFazenda ? `🌱 ${nomeFazenda}` : '🌱 Relatório Agrícola';
+      if (ownerEl) {
+        ownerEl.textContent = proprietario ? `Proprietário: ${proprietario}` : '';
+        ownerEl.style.display = proprietario ? 'block' : 'none';
+      }
       if (titleEl) titleEl.textContent = 'Seções: ' + selectedLabels.join(' • ');
       if (dateEl) dateEl.textContent = 'Impresso em: ' + new Date().toLocaleString('pt-BR');
 
@@ -2647,7 +2730,6 @@
 
       setTimeout(() => {
         window.print();
-        // Restaura classes após a janela de impressão fechar
         setTimeout(() => {
           sections.forEach(s => {
             const el = document.getElementById('view-' + s.key);
@@ -2665,7 +2747,6 @@
       const jsonStr = JSON.stringify(state, null, 2);
       const blob = new Blob([jsonStr], { type: 'application/json' });
 
-      // Permite escolher a pasta e o nome do arquivo (File System Access API)
       if (window.showSaveFilePicker) {
         try {
           const handle = await window.showSaveFilePicker({
@@ -2681,13 +2762,11 @@
           alert(`Backup salvo com sucesso como "${handle.name}"!`);
           return;
         } catch (err) {
-          // Se o usuário cancelou a janela, não faz download automático
           if (err && err.name === 'AbortError') return;
           console.warn('Fallback para download padrão:', err);
         }
       }
 
-      // Fallback para navegadores/celulares sem suporte ao seletor de pasta
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = filename;
@@ -2716,6 +2795,7 @@
     function clearDemoData() {
       if (confirm('Deseja apagar todos os dados de demonstração e iniciar o sistema limpo para uso real?')) {
         state = {
+          configFazenda: state.configFazenda || { nomeFazenda: '', proprietario: '' },
           locaisEstoque: defaultData.locaisEstoque,
           fornecedores: [],
           fichas: [],
@@ -2729,9 +2809,9 @@
     }
 
     // Init
-    document.getElementById('rec-data').valueAsDate = new Date();
-    document.getElementById('saida-data').valueAsDate = new Date();
-    document.getElementById('transf-data').valueAsDate = new Date();
+    document.getElementById('rec-data').value = getLocalTodayISO();
+    document.getElementById('saida-data').value = getLocalTodayISO();
+    document.getElementById('transf-data').value = getLocalTodayISO();
     renderFichaInputs();
     renderAll();
   </script>
