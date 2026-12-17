@@ -1377,7 +1377,7 @@
       } else if (r.norma === 'IN35_GESSO') {
         fieldsHtml += `
           <div class="p-3 bg-blue-50 border border-blue-200 rounded-lg text-xs">
-            <strong>Enquadramento IN MAPA nº 35/2006 (Gesso Agrícola):</strong> Mínimo legal Cálcio (Ca) ≥ 16% (equiv. ~22,4% CaO), Enxofre (S) ≥ 15% e controle de Umidade (máximo garantido/comercial, padrão ≤ 15% para gesso a granel/big bag).
+            <strong>Enquadramento IN MAPA nº 35/2006 (Gesso Agrícola):</strong> Mínimo legal Cálcio (Ca) ≥ 16% (equiv. ~22,4% CaO), Enxofre (S) ≥ 13% e controle de Umidade (máximo garantido/comercial, padrão ≤ 15% para gesso a granel/big bag).
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 text-sm">
             ${[
@@ -1586,7 +1586,7 @@
         };
         const minCa = Math.max(16, g.Ca - calcToleranciaIN39(g.Ca, 'secundario'));
         const minCaO = g.CaO > 0 ? Math.max(0, g.CaO - calcToleranciaIN39(g.CaO, 'secundario')) : 0;
-        const minS = Math.max(15, g.S - calcToleranciaIN39(g.S, 'secundario'));
+        const minS = Math.max(13, g.S - calcToleranciaIN39(g.S, 'secundario'));
         const limiteUmidade = g.Umidade > 0 ? g.Umidade : 15;
 
         conformidades.push({
@@ -1605,11 +1605,11 @@
           });
         }
         conformidades.push({
-          param: 'Enxofre (S)', grupo: 'Condicionador', minLegal: '≥ 15,0% (IN 35)',
+          param: 'Enxofre (S)', grupo: 'Condicionador', minLegal: '≥ 13,0% (IN 35)',
           legal: `≥ ${minS.toFixed(2)}%`, garantia: g.S + '%',
           real: hasS ? l.S + '%' : 'Pendente', dif: hasS ? (l.S - g.S).toFixed(2) + '%' : '-',
-          ok: hasS ? (l.S >= minS) : null, okMinLegal: hasS ? (l.S >= 15) : null,
-          okGarantiaOnly: hasS && g.S > 0 && l.S >= (g.S - calcToleranciaIN39(g.S, 'secundario')) && l.S < 15
+          ok: hasS ? (l.S >= minS) : null, okMinLegal: hasS ? (l.S >= 13) : null,
+          okGarantiaOnly: hasS && g.S > 0 && l.S >= (g.S - calcToleranciaIN39(g.S, 'secundario')) && l.S < 13
         });
         conformidades.push({
           param: 'Umidade', grupo: 'Físico / Água', minLegal: '≤ 15,0% (Comercial)',
