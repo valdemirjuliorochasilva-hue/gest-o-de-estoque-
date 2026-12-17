@@ -536,8 +536,9 @@
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <!-- Cadastro Fornecedor -->
         <div class="card p-5 shadow-sm">
-          <h2 class="text-base font-bold mb-3">🏭 Cadastrar Fornecedor</h2>
-          <form onsubmit="saveFornecedor(event)" class="space-y-3 text-sm">
+          <h2 id="title-form-forn" class="text-base font-bold mb-3">🏭 Cadastrar Fornecedor</h2>
+          <form id="form-fornecedor" onsubmit="saveFornecedor(event)" class="space-y-3 text-sm">
+            <input type="hidden" id="edit-forn-id" value="" />
             <div>
               <label class="block font-semibold mb-1">Razão Social / Nome Fantasia</label>
               <input type="text" id="forn-nome" required class="w-full border rounded-lg p-2" />
@@ -556,14 +557,18 @@
               <label class="block font-semibold mb-1">Contato / Telefone</label>
               <input type="text" id="forn-contato" placeholder="(34) 99999-0000" class="w-full border rounded-lg p-2" />
             </div>
-            <button type="submit" class="w-full py-2 bg-emerald-800 text-white font-bold rounded-lg">Salvar Fornecedor</button>
+            <div class="flex gap-2">
+              <button type="submit" id="btn-save-forn" class="flex-1 py-2 bg-emerald-800 hover:bg-emerald-700 text-white font-bold rounded-lg">Salvar Fornecedor</button>
+              <button type="button" id="btn-cancel-edit-forn" onclick="cancelEditFornecedor()" class="hidden px-4 py-2 bg-gray-500 hover:bg-gray-600 text-white font-bold rounded-lg">Cancelar</button>
+            </div>
           </form>
         </div>
 
         <!-- Cadastro Ficha Técnica / Garantias Padrão -->
         <div class="card p-5 shadow-sm">
-          <h2 class="text-base font-bold mb-3">📋 Cadastrar Ficha Técnica de Garantias (Catálogo)</h2>
-          <form onsubmit="saveFichaProduto(event)" class="space-y-3 text-sm">
+          <h2 id="title-form-ficha" class="text-base font-bold mb-3">📋 Cadastrar Ficha Técnica de Garantias (Catálogo)</h2>
+          <form id="form-ficha" onsubmit="saveFichaProduto(event)" class="space-y-3 text-sm">
+            <input type="hidden" id="edit-ficha-id" value="" />
             <div class="grid grid-cols-2 gap-3">
               <div>
                 <label class="block font-semibold mb-1">Fornecedor</label>
@@ -579,12 +584,15 @@
               <select id="ficha-norma" onchange="renderFichaInputs()" class="w-full border rounded-lg p-2">
                 <option value="IN39">IN MAPA 39/2018 (Mineral Macros & Micros Completo)</option>
                 <option value="IN35_CALC">IN MAPA 35/2006 (Calcário PRNT / CaO / MgO / Peneiras)</option>
-                <option value="IN35_GESSO">IN MAPA 35/2006 (Gesso Agrícola Ca / S)</option>
+                <option value="IN35_GESSO">IN MAPA 35/2006 (Gesso Agrícola Ca / CaO / S)</option>
                 <option value="IN61">IN MAPA 61/2020 (Orgânico / Organomineral + Macros/Micros)</option>
               </select>
             </div>
             <div id="ficha-garantias-inputs" class="space-y-3"></div>
-            <button type="submit" class="w-full py-2 bg-emerald-800 text-white font-bold rounded-lg">Salvar Ficha de Garantia</button>
+            <div class="flex gap-2">
+              <button type="submit" id="btn-save-ficha" class="flex-1 py-2 bg-emerald-800 hover:bg-emerald-700 text-white font-bold rounded-lg">Salvar Ficha de Garantia</button>
+              <button type="button" id="btn-cancel-edit-ficha" onclick="cancelEditFicha()" class="hidden px-4 py-2 bg-gray-500 hover:bg-gray-600 text-white font-bold rounded-lg">Cancelar</button>
+            </div>
           </form>
         </div>
       </div>
@@ -1875,35 +1883,133 @@
 
     function saveFornecedor(e) {
       e.preventDefault();
-      state.fornecedores.push({
-        id: 'f' + Date.now(),
-        nome: document.getElementById('forn-nome').value,
-        cnpj: document.getElementById('forn-cnpj').value,
-        mapa: document.getElementById('forn-mapa').value,
-        contato: document.getElementById('forn-contato').value
-      });
-      e.target.reset();
-      saveState();
+      const editId = document.getElementById('edit-forn-id').value;
+      const nome = document.getElementById('forn-nome').value.trim();
+      const cnpj = document.getElementById('forn-cnpj').value.trim();
+      const mapa = document.getElementById('forn-mapa').value.trim();
+      const contato = document.getElementById('forn-contato').value.trim();
+      if (!nome) return;
+
+      if (editId) {
+        const f = state.fornecedores.find(x => x.id === editId);
+        if (!f) return;
+        f.nome = nome;
+        f.cnpj = cnpj;
+        f.mapa = mapa;
+        f.contato = contato;
+        cancelEditFornecedor();
+        saveState();
+        alert(`Fornecedor "${nome}" atualizado com sucesso!`);
+      } else {
+        state.fornecedores.push({ id: 'f' + Date.now(), nome, cnpj, mapa, contato });
+        e.target.reset();
+        saveState();
+      }
+    }
+
+    function editFornecedor(id) {
+      const f = state.fornecedores.find(x => x.id === id);
+      if (!f) return;
+      document.getElementById('edit-forn-id').value = f.id;
+      document.getElementById('forn-nome').value = f.nome;
+      document.getElementById('forn-cnpj').value = f.cnpj || '';
+      document.getElementById('forn-mapa').value = f.mapa || '';
+      document.getElementById('forn-contato').value = f.contato || '';
+      document.getElementById('title-form-forn').textContent = '✏️ Editando Fornecedor';
+      document.getElementById('btn-save-forn').textContent = 'Salvar Alterações';
+      document.getElementById('btn-cancel-edit-forn').classList.remove('hidden');
+      document.getElementById('forn-nome').focus();
+    }
+
+    function cancelEditFornecedor() {
+      document.getElementById('edit-forn-id').value = '';
+      document.getElementById('form-fornecedor').reset();
+      document.getElementById('title-form-forn').textContent = '🏭 Cadastrar Fornecedor';
+      document.getElementById('btn-save-forn').textContent = 'Salvar Fornecedor';
+      document.getElementById('btn-cancel-edit-forn').classList.add('hidden');
+    }
+
+    function deleteFornecedor(id) {
+      const f = state.fornecedores.find(x => x.id === id);
+      if (!f) return;
+      const emUso = state.recebimentos.some(r => r.fornecedorId === id);
+      if (emUso) {
+        alert(`Não é possível excluir "${f.nome}" pois existem recebimentos vinculados a ele.`);
+        return;
+      }
+      if (confirm(`Deseja realmente excluir o fornecedor "${f.nome}" e suas fichas técnicas?`)) {
+        state.fornecedores = state.fornecedores.filter(x => x.id !== id);
+        state.fichas = state.fichas.filter(p => p.fornecedorId !== id);
+        if (document.getElementById('edit-forn-id').value === id) cancelEditFornecedor();
+        saveState();
+      }
     }
 
     function saveFichaProduto(e) {
       e.preventDefault();
+      const editId = document.getElementById('edit-ficha-id').value;
+      const fornecedorId = document.getElementById('ficha-fornecedor').value;
+      const nome = document.getElementById('ficha-nome').value.trim();
       const norma = document.getElementById('ficha-norma').value;
       const garantias = {};
       document.querySelectorAll('#ficha-garantias-inputs input').forEach(inp => {
         const key = inp.id.replace('fg-', '');
         garantias[key] = parseFloat(inp.value) || 0;
       });
-      state.fichas.push({
-        id: 'p' + Date.now(),
-        fornecedorId: document.getElementById('ficha-fornecedor').value,
-        nome: document.getElementById('ficha-nome').value,
-        norma,
-        garantias
-      });
-      e.target.reset();
+
+      if (editId) {
+        const p = state.fichas.find(x => x.id === editId);
+        if (!p) return;
+        p.fornecedorId = fornecedorId;
+        p.nome = nome;
+        p.norma = norma;
+        p.garantias = garantias;
+        cancelEditFicha();
+        saveState();
+        alert(`Ficha técnica "${nome}" atualizada com sucesso!`);
+      } else {
+        state.fichas.push({ id: 'p' + Date.now(), fornecedorId, nome, norma, garantias });
+        e.target.reset();
+        renderFichaInputs();
+        saveState();
+      }
+    }
+
+    function editFichaProduto(id) {
+      const p = state.fichas.find(x => x.id === id);
+      if (!p) return;
+      document.getElementById('edit-ficha-id').value = p.id;
+      document.getElementById('ficha-fornecedor').value = p.fornecedorId;
+      document.getElementById('ficha-nome').value = p.nome;
+      document.getElementById('ficha-norma').value = p.norma;
       renderFichaInputs();
-      saveState();
+      Object.entries(p.garantias || {}).forEach(([key, val]) => {
+        const inp = document.getElementById('fg-' + key);
+        if (inp) inp.value = val;
+      });
+      document.getElementById('title-form-ficha').textContent = '✏️ Editando Ficha Técnica / Garantias';
+      document.getElementById('btn-save-ficha').textContent = 'Salvar Alterações';
+      document.getElementById('btn-cancel-edit-ficha').classList.remove('hidden');
+      document.getElementById('ficha-nome').focus();
+    }
+
+    function cancelEditFicha() {
+      document.getElementById('edit-ficha-id').value = '';
+      document.getElementById('form-ficha').reset();
+      renderFichaInputs();
+      document.getElementById('title-form-ficha').textContent = '📋 Cadastrar Ficha Técnica de Garantias (Catálogo)';
+      document.getElementById('btn-save-ficha').textContent = 'Salvar Ficha de Garantia';
+      document.getElementById('btn-cancel-edit-ficha').classList.add('hidden');
+    }
+
+    function deleteFichaProduto(id) {
+      const p = state.fichas.find(x => x.id === id);
+      if (!p) return;
+      if (confirm(`Deseja realmente excluir a ficha técnica "${p.nome}"?`)) {
+        state.fichas = state.fichas.filter(x => x.id !== id);
+        if (document.getElementById('edit-ficha-id').value === id) cancelEditFicha();
+        saveState();
+      }
     }
 
     function formatGarantiasResumo(garantias) {
@@ -2157,11 +2263,27 @@
       document.getElementById('lista-fornecedores-fichas').innerHTML = state.fornecedores.map(f => {
         const minhasFichas = state.fichas.filter(p => p.fornecedorId === f.id);
         return `
-          <div class="border rounded-lg p-3">
-            <div class="font-bold">${f.nome}</div>
-            <div class="text-xs opacity-75">CNPJ: ${f.cnpj || '-'} | Reg. MAPA: ${f.mapa || '-'} | Tel: ${f.contato || '-'}</div>
-            <div class="mt-2 space-y-1">
-              ${minhasFichas.map(mf => `<div class="text-xs bg-gray-100 p-1.5 rounded"><strong>${mf.nome}</strong> (${mf.norma}): ${formatGarantiasResumo(mf.garantias)}</div>`).join('')}
+          <div class="border rounded-lg p-3 space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="font-bold text-emerald-950">${f.nome}</div>
+                <div class="text-xs opacity-75">CNPJ: ${f.cnpj || '-'} | Reg. MAPA: ${f.mapa || '-'} | Tel: ${f.contato || '-'}</div>
+              </div>
+              <div class="flex gap-1 shrink-0">
+                <button type="button" onclick="editFornecedor('${f.id}')" class="px-2 py-1 bg-amber-500 hover:bg-amber-600 text-white rounded text-xs font-bold">✏️ Editar</button>
+                <button type="button" onclick="deleteFornecedor('${f.id}')" class="px-2 py-1 bg-red-600 hover:bg-red-700 text-white rounded text-xs font-bold">🗑️</button>
+              </div>
+            </div>
+            <div class="mt-2 space-y-1.5">
+              ${minhasFichas.map(mf => `
+                <div class="text-xs bg-gray-100 p-2 rounded flex items-center justify-between gap-2">
+                  <div><strong>${mf.nome}</strong> (${mf.norma}): ${formatGarantiasResumo(mf.garantias)}</div>
+                  <div class="flex gap-1 shrink-0">
+                    <button type="button" onclick="editFichaProduto('${mf.id}')" class="px-2 py-0.5 bg-amber-500 hover:bg-amber-600 text-white rounded text-[11px] font-bold">✏️</button>
+                    <button type="button" onclick="deleteFichaProduto('${mf.id}')" class="px-2 py-0.5 bg-red-600 hover:bg-red-700 text-white rounded text-[11px] font-bold">🗑️</button>
+                  </div>
+                </div>
+              `).join('')}
             </div>
           </div>
         `;
