@@ -50,6 +50,42 @@
       background-color: #000000;
       color: #ffff00;
     }
+    @media print {
+      header, nav, .no-print, button, label.cursor-pointer {
+        display: none !important;
+      }
+      body {
+        background: #ffffff !important;
+        color: #000000 !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+      main {
+        max-width: 100% !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+      .card {
+        border: 1px solid #999 !important;
+        box-shadow: none !important;
+        break-inside: avoid;
+      }
+      .print-only-header {
+        display: block !important;
+        margin-bottom: 16px;
+        border-bottom: 2px solid #166534;
+        padding-bottom: 8px;
+      }
+      table {
+        font-size: 11px !important;
+      }
+      th, td {
+        padding: 4px 6px !important;
+      }
+    }
+    .print-only-header {
+      display: none;
+    }
   </style>
 </head>
 <body class="min-h-screen pb-16">
@@ -72,6 +108,9 @@
         </button>
         <button onclick="exportQualidadeCSV()" class="px-3 py-1.5 rounded-lg bg-emerald-800 hover:bg-emerald-700 text-xs font-medium border border-emerald-600">
           📥 CSV Qualidade
+        </button>
+        <button onclick="printCurrentView()" class="px-3 py-1.5 rounded-lg bg-white text-emerald-900 hover:bg-emerald-50 text-xs font-bold border border-emerald-300">
+          🖨️ Imprimir / PDF
         </button>
         <button onclick="exportBackup()" class="px-3 py-1.5 rounded-lg bg-emerald-800 hover:bg-emerald-700 text-xs font-medium border border-emerald-600">
           💾 Backup JSON
@@ -100,6 +139,15 @@
   </header>
 
   <main class="max-w-7xl mx-auto px-4 pt-6 space-y-6">
+    <div id="print-header" class="print-only-header">
+      <div class="flex justify-between items-end">
+        <div>
+          <h1 class="text-xl font-bold text-emerald-900">🌱 FazendaGestão Pro — Relatório</h1>
+          <p id="print-tab-title" class="text-sm font-semibold text-gray-700">Visão Geral</p>
+        </div>
+        <div id="print-date" class="text-xs text-gray-600"></div>
+      </div>
+    </div>
 
     <!-- ==================== TAB 1: DASHBOARD ==================== -->
     <section id="view-dashboard" class="space-y-6">
@@ -2427,6 +2475,19 @@
         ];
       });
       downloadCSVFile(`FazendaGestaoPro_Qualidade_MAPA_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
+    }
+
+    function printCurrentView() {
+      const activeTabBtn = document.querySelector('.tab-btn.active');
+      const titleEl = document.getElementById('print-tab-title');
+      const dateEl = document.getElementById('print-date');
+      if (titleEl && activeTabBtn) {
+        titleEl.textContent = activeTabBtn.textContent.trim();
+      }
+      if (dateEl) {
+        dateEl.textContent = 'Impresso em: ' + new Date().toLocaleString('pt-BR');
+      }
+      window.print();
     }
 
     async function exportBackup() {
