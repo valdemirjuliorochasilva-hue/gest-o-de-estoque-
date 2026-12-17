@@ -2429,12 +2429,41 @@
       downloadCSVFile(`FazendaGestaoPro_Qualidade_MAPA_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
     }
 
-    function exportBackup() {
-      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    async function exportBackup() {
+      const filename = `FazendaGestaoPro_Backup_${new Date().toISOString().slice(0, 10)}.json`;
+      const jsonStr = JSON.stringify(state, null, 2);
+      const blob = new Blob([jsonStr], { type: 'application/json' });
+
+      // Permite escolher a pasta e o nome do arquivo (File System Access API)
+      if (window.showSaveFilePicker) {
+        try {
+          const handle = await window.showSaveFilePicker({
+            suggestedName: filename,
+            types: [{
+              description: 'Arquivo de Backup JSON',
+              accept: { 'application/json': ['.json'] }
+            }]
+          });
+          const writable = await handle.createWritable();
+          await writable.write(blob);
+          await writable.close();
+          alert(`Backup salvo com sucesso como "${handle.name}"!`);
+          return;
+        } catch (err) {
+          // Se o usuário cancelou a janela, não faz download automático
+          if (err && err.name === 'AbortError') return;
+          console.warn('Fallback para download padrão:', err);
+        }
+      }
+
+      // Fallback para navegadores/celulares sem suporte ao seletor de pasta
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = `FazendaGestaoPro_Backup_${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = filename;
+      document.body.appendChild(a);
       a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     }
 
     function importBackup(e) {
