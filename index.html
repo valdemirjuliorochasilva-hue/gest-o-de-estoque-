@@ -517,14 +517,17 @@
         </table>
       </div>
 
-      <!-- Cadastrar Novo Local de Armazenagem -->
-      <div class="card p-5 shadow-sm">
-        <h3 class="font-bold text-base mb-3">🏗️ Cadastrar Novo Local de Armazenagem (Galpão / Pátio / Tulha)</h3>
-        <form onsubmit="saveLocalEstoque(event)" class="flex flex-wrap gap-3 text-sm">
+      <!-- Gerenciar Locais de Armazenagem (Cadastrar / Editar / Excluir) -->
+      <div class="card p-5 shadow-sm space-y-4">
+        <h3 class="font-bold text-base">🏗️ Gerenciar Locais de Armazenagem (Galpão / Pátio / Tulha)</h3>
+        <form id="form-local-estoque" onsubmit="saveLocalEstoque(event)" class="flex flex-wrap gap-3 text-sm">
+          <input type="hidden" id="edit-local-id" value="" />
           <input type="text" id="novo-local-nome" placeholder="Ex: Galpão de Insumos 02 - Retiro" required class="flex-1 min-w-[240px] border rounded-lg p-2" />
           <input type="text" id="novo-local-desc" placeholder="Observação (Ex: Piso concretado, cap. 120t)" class="flex-1 min-w-[240px] border rounded-lg p-2" />
-          <button type="submit" class="px-4 py-2 bg-emerald-800 text-white font-bold rounded-lg">Adicionar Local</button>
+          <button type="submit" id="btn-save-local" class="px-4 py-2 bg-emerald-800 hover:bg-emerald-700 text-white font-bold rounded-lg">Adicionar Local</button>
+          <button type="button" id="btn-cancel-edit-local" onclick="cancelEditLocal()" class="hidden px-4 py-2 bg-gray-500 hover:bg-gray-600 text-white font-bold rounded-lg">Cancelar</button>
         </form>
+        <div id="lista-locais-estoque" class="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm"></div>
       </div>
     </section>
 
@@ -668,7 +671,7 @@
           fornecedorId: 'f2',
           nome: 'Gesso Agrícola Granulado',
           norma: 'IN35_GESSO',
-          garantias: { Ca: 18, S: 15, Umidade: 12 }
+          garantias: { Ca: 18, CaO: 25.2, S: 15, Umidade: 12 }
         }
       ],
       talhoes: [
@@ -808,13 +811,82 @@
 
     function saveLocalEstoque(e) {
       e.preventDefault();
+      const editId = document.getElementById('edit-local-id').value;
       const nome = document.getElementById('novo-local-nome').value.trim();
       const desc = document.getElementById('novo-local-desc').value.trim();
       if (!nome) return;
-      state.locaisEstoque.push({ id: 'loc' + Date.now(), nome, desc });
-      e.target.reset();
-      saveState();
-      alert('Novo local de armazenagem cadastrado!');
+
+      if (editId) {
+        const loc = state.locaisEstoque.find(l => l.id === editId);
+        if (!loc) return;
+        const oldNome = loc.nome;
+        loc.nome = nome;
+        loc.desc = desc;
+
+        // Propaga o novo nome do armazém para os lotes, saídas e transferências vinculados
+        if (oldNome !== nome) {
+          state.recebimentos.forEach(r => {
+            if (r.localEstoque === oldNome) r.localEstoque = nome;
+          });
+          state.saidas.forEach(s => {
+            if (s.localEstoque === oldNome) {
+              s.localEstoque = nome;
+              if (s.stockKey) {
+                s.stockKey = `${s.produto}||${nome}||${s.baia || 'Sem Baia'}`;
+              }
+            }
+          });
+          state.transferencias.forEach(t => {
+            if (t.localEstoque === oldNome) {
+              t.localEstoque = nome;
+              if (t.stockKey) {
+                t.stockKey = `${t.produto}||${nome}||${t.baia || 'Sem Baia'}`;
+              }
+            }
+          });
+        }
+        cancelEditLocal();
+        saveState();
+        alert(`Armazém atualizado para "${nome}"! Todos os lotes e movimentações foram sincronizados.`);
+      } else {
+        state.locaisEstoque.push({ id: 'loc' + Date.now(), nome, desc });
+        e.target.reset();
+        saveState();
+        alert('Novo local de armazenagem cadastrado!');
+      }
+    }
+
+    function editLocalEstoque(id) {
+      const loc = state.locaisEstoque.find(l => l.id === id);
+      if (!loc) return;
+      document.getElementById('edit-local-id').value = loc.id;
+      document.getElementById('novo-local-nome').value = loc.nome;
+      document.getElementById('novo-local-desc').value = loc.desc || '';
+      document.getElementById('btn-save-local').textContent = 'Salvar Alterações';
+      document.getElementById('btn-cancel-edit-local').classList.remove('hidden');
+      document.getElementById('novo-local-nome').focus();
+    }
+
+    function cancelEditLocal() {
+      document.getElementById('edit-local-id').value = '';
+      document.getElementById('form-local-estoque').reset();
+      document.getElementById('btn-save-local').textContent = 'Adicionar Local';
+      document.getElementById('btn-cancel-edit-local').classList.add('hidden');
+    }
+
+    function deleteLocalEstoque(id) {
+      const loc = state.locaisEstoque.find(l => l.id === id);
+      if (!loc) return;
+      const emUso = state.recebimentos.some(r => r.localEstoque === loc.nome);
+      if (emUso) {
+        alert(`Não é possível excluir "${loc.nome}" porque existem lotes vinculados a este armazém. Remaneje os lotes primeiro.`);
+        return;
+      }
+      if (confirm(`Deseja realmente excluir o local "${loc.nome}"?`)) {
+        state.locaisEstoque = state.locaisEstoque.filter(l => l.id !== id);
+        if (document.getElementById('edit-local-id').value === id) cancelEditLocal();
+        saveState();
+      }
     }
 
     function saveRemanejamentoBaia(e) {
@@ -1166,11 +1238,12 @@
       } else if (r.norma === 'IN35_GESSO') {
         fieldsHtml += `
           <div class="p-3 bg-blue-50 border border-blue-200 rounded-lg text-xs">
-            <strong>Enquadramento IN MAPA nº 35/2006 (Gesso Agrícola):</strong> Mínimo legal Cálcio (Ca) ≥ 16%, Enxofre (S) ≥ 15% e controle de Umidade (máximo garantido/comercial, padrão ≤ 15% para gesso a granel/big bag).
+            <strong>Enquadramento IN MAPA nº 35/2006 (Gesso Agrícola):</strong> Mínimo legal Cálcio (Ca) ≥ 16% (equiv. ~22,4% CaO), Enxofre (S) ≥ 15% e controle de Umidade (máximo garantido/comercial, padrão ≤ 15% para gesso a granel/big bag).
           </div>
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 text-sm">
             ${[
               { k: 'Ca', label: 'Cálcio - Ca (%)' },
+              { k: 'CaO', label: 'Óxido de Cálcio - CaO (%)' },
               { k: 'S', label: 'Enxofre - S (%)' },
               { k: 'Umidade', label: 'Umidade (%)' }
             ].map(item => `
@@ -1352,23 +1425,28 @@
         }
       } else if (r.norma === 'IN35_GESSO') {
         const rawCa = document.getElementById('l-Ca')?.value;
+        const rawCaO = document.getElementById('l-CaO')?.value;
         const rawS = document.getElementById('l-S')?.value;
         const rawUm = document.getElementById('l-Umidade')?.value;
         const hasCa = rawCa !== '' && rawCa !== undefined;
+        const hasCaO = rawCaO !== '' && rawCaO !== undefined;
         const hasS = rawS !== '' && rawS !== undefined;
         const hasUm = rawUm !== '' && rawUm !== undefined;
 
         g = {
           Ca: parseFloat(document.getElementById('g-Ca')?.value) || 0,
+          CaO: parseFloat(document.getElementById('g-CaO')?.value) || 0,
           S: parseFloat(document.getElementById('g-S')?.value) || 0,
           Umidade: parseFloat(document.getElementById('g-Umidade')?.value) || 0
         };
         l = {
           Ca: hasCa ? parseFloat(rawCa) : 0,
+          CaO: hasCaO ? parseFloat(rawCaO) : 0,
           S: hasS ? parseFloat(rawS) : 0,
           Umidade: hasUm ? parseFloat(rawUm) : 0
         };
         const minCa = Math.max(16, g.Ca - calcToleranciaIN39(g.Ca, 'secundario'));
+        const minCaO = g.CaO > 0 ? Math.max(0, g.CaO - calcToleranciaIN39(g.CaO, 'secundario')) : 0;
         const minS = Math.max(15, g.S - calcToleranciaIN39(g.S, 'secundario'));
         const limiteUmidade = g.Umidade > 0 ? g.Umidade : 15;
 
@@ -1378,6 +1456,14 @@
           real: hasCa ? l.Ca + '%' : 'Pendente', dif: hasCa ? (l.Ca - g.Ca).toFixed(2) + '%' : '-',
           ok: hasCa ? (l.Ca >= minCa) : null, okMinLegal: hasCa ? (l.Ca >= 16) : null
         });
+        if (g.CaO > 0 || hasCaO) {
+          conformidades.push({
+            param: 'Óxido de Cálcio (CaO)', grupo: 'Condicionador', minLegal: 'Equiv. ≥ 22,4% (Ca ≥ 16%)',
+            legal: g.CaO > 0 ? `≥ ${minCaO.toFixed(2)}%` : 'Não garantido', garantia: g.CaO + '%',
+            real: hasCaO ? l.CaO + '%' : 'Pendente', dif: hasCaO ? (l.CaO - g.CaO).toFixed(2) + '%' : '-',
+            ok: hasCaO ? (g.CaO === 0 ? true : l.CaO >= minCaO) : null, okMinLegal: hasCaO ? (l.CaO >= 22.4) : null
+          });
+        }
         conformidades.push({
           param: 'Enxofre (S)', grupo: 'Condicionador', minLegal: '≥ 15,0% (IN 35)',
           legal: `≥ ${minS.toFixed(2)}%`, garantia: g.S + '%',
@@ -1766,10 +1852,11 @@
       } else if (norma === 'IN35_GESSO') {
         const fields = [
           { k: 'Ca', label: 'Cálcio - Ca (%)' },
+          { k: 'CaO', label: 'Óxido de Cálcio - CaO (%)' },
           { k: 'S', label: 'Enxofre - S (%)' },
           { k: 'Umidade', label: 'Umidade Máx. (%)' }
         ];
-        box.innerHTML = `<div class="grid grid-cols-3 gap-2">${fields.map(f => `
+        box.innerHTML = `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">${fields.map(f => `
           <div>
             <label class="text-xs font-semibold">${f.label}</label>
             <input type="number" step="0.01" id="fg-${f.k}" value="0" class="w-full border rounded p-1.5 text-xs" />
@@ -1942,6 +2029,23 @@
           </tr>
         `;
       }).join('');
+
+      // Lista de Locais de Armazenagem (Editar / Excluir)
+      const listaLocaisEl = document.getElementById('lista-locais-estoque');
+      if (listaLocaisEl) {
+        listaLocaisEl.innerHTML = state.locaisEstoque.map(loc => `
+          <div class="border rounded-lg p-3 bg-gray-50/70 flex items-center justify-between gap-2">
+            <div>
+              <div class="font-bold text-emerald-950">🏢 ${loc.nome}</div>
+              <div class="text-xs opacity-75">${loc.desc || 'Sem observação'}</div>
+            </div>
+            <div class="flex gap-1.5 shrink-0">
+              <button type="button" onclick="editLocalEstoque('${loc.id}')" class="px-2.5 py-1 bg-amber-500 hover:bg-amber-600 text-white rounded text-xs font-bold">✏️ Editar</button>
+              <button type="button" onclick="deleteLocalEstoque('${loc.id}')" class="px-2.5 py-1 bg-red-600 hover:bg-red-700 text-white rounded text-xs font-bold">🗑️</button>
+            </div>
+          </div>
+        `).join('');
+      }
 
       // Mapa Visual de Baias (Cards por Local)
       const mapaCardsEl = document.getElementById('mapa-baias-cards');
