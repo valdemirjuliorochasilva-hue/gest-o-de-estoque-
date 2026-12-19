@@ -142,16 +142,21 @@
     .print-section-title { display: none; }
 
     @media print {
+      @page {
+        margin: 10mm;
+      }
+      html, body {
+        min-height: auto !important;
+        height: auto !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        background: #ffffff !important;
+        color: #000000 !important;
+      }
       .print-hide, .print-hide-temp { display: none !important; }
       header, nav, .no-print, #fab-add, #toast-container, #print-config-modal,
       .action-buttons, #filters-panel, label.cursor-pointer {
         display: none !important;
-      }
-      body {
-        background: #ffffff !important;
-        color: #000000 !important;
-        padding: 0 !important;
-        margin: 0 !important;
       }
       main {
         max-width: 100% !important;
@@ -161,10 +166,9 @@
       .card {
         border: 1px solid #999 !important;
         box-shadow: none !important;
-        break-inside: avoid;
-        page-break-inside: avoid;
         margin-bottom: 10px !important;
       }
+      /* Evita página em branco se o card/tabela for muito grande */
       tr { break-inside: avoid; page-break-inside: avoid; }
       .print-only-header {
         display: block !important;
@@ -174,6 +178,20 @@
       }
       .print-force-show { display: block !important; }
       .print-only-block { display: block !important; }
+      body .print-override-show-block { display: block !important; }
+      body .print-override-show-grid { display: grid !important; }
+      body .print-single-col {
+        display: block !important;
+      }
+      body .print-single-col > * {
+        width: 100% !important;
+        margin-bottom: 10px !important;
+      }
+      body .print-hide-temp,
+      section .print-hide-temp,
+      .print-hide-temp {
+        display: none !important;
+      }
       .print-section-title {
         display: block !important;
         font-size: 14px;
@@ -287,7 +305,7 @@
       <div class="print-section-title">📊 Visão Geral — Indicadores & Alertas</div>
 
       <!-- KPIs Principais Unificados -->
-      <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
+      <div data-print-item="dash_kpis" class="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
         <div class="card p-4 shadow-sm">
           <div class="text-[11px] font-bold uppercase tracking-wider opacity-75">Cargas Recebidas</div>
           <div id="kpi-cargas" class="text-2xl font-extrabold mt-1">0</div>
@@ -316,7 +334,7 @@
       </div>
 
       <!-- Progresso das Operações de Campo vs Infraestrutura -->
-      <div class="card p-5 shadow-sm space-y-4">
+      <div data-print-item="dash_progresso" class="card p-5 shadow-sm space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 class="font-bold text-base">🚜 Progresso das Operações — Campo vs. Infraestrutura</h2>
@@ -331,8 +349,8 @@
       </div>
 
       <!-- Duas Colunas: Alertas Balança/MAPA + Últimos Recebimentos & Prioridades O.S. -->
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div class="card p-5 shadow-sm space-y-3">
+      <div data-print-group="dash_bottom" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div data-print-item="dash_alertas" class="card p-5 shadow-sm space-y-3">
           <div class="flex items-center justify-between gap-2">
             <h2 class="font-bold text-base">⚠️ Alertas de Balança & Conformidade MAPA</h2>
             <button onclick="sendDashboardWhatsApp()" class="px-3 py-1.5 bg-green-600 text-white rounded-lg text-xs font-bold hover:bg-green-700 no-print">
@@ -342,7 +360,7 @@
           <div id="dashboard-alerts" class="space-y-2 text-sm"></div>
         </div>
 
-        <div class="card p-5 shadow-sm space-y-3">
+        <div data-print-item="dash_prioridades" class="card p-5 shadow-sm space-y-3">
           <div class="flex items-center justify-between gap-2">
             <h2 class="font-bold text-base">🚨 Prioridades Imediatas & O.S. Atrasadas</h2>
             <button onclick="openWhatsAppOSModal()" class="px-3 py-1.5 bg-emerald-700 text-white rounded-lg text-xs font-bold hover:bg-emerald-800 no-print">
@@ -352,7 +370,7 @@
           <div id="dash-urgent-list" class="space-y-2 text-sm"></div>
         </div>
 
-        <div class="lg:col-span-2 card p-5 shadow-sm">
+        <div data-print-item="dash_recentes" class="lg:col-span-2 card p-5 shadow-sm">
           <h2 class="font-bold text-base mb-3">📋 Últimos Recebimentos & Locais Armazenados</h2>
           <div id="dashboard-recent" class="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm"></div>
         </div>
@@ -364,7 +382,7 @@
       <div class="print-section-title">📋 Atividades & Ordens de Serviço (Campo & Infraestrutura)</div>
 
       <!-- KPIs Rápidos de Filtro com 1 clique -->
-      <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+      <div data-print-item="ativ_kpis" class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
         <button type="button" onclick="quickFilterOSStatus('ALL')" class="card text-left p-3 hover:border-emerald-600 transition">
           <span class="text-[11px] font-bold uppercase opacity-70">Total Geral</span>
           <div class="flex items-baseline justify-between mt-0.5">
@@ -516,13 +534,13 @@
       </div>
 
       <!-- Lista de Cards de Atividades -->
-      <div id="activities-list" class="space-y-3"></div>
+      <div id="activities-list" data-print-item="ativ_lista" class="space-y-3"></div>
     </section>
 
     <!-- ==================== TAB 3: BALANÇA & RECEBIMENTO ==================== -->
     <section id="view-balanca" class="hidden space-y-6">
       <div class="print-section-title">⚖️ Balança & Histórico de Recebimentos</div>
-      <div class="card p-5 shadow-sm">
+      <div data-print-item="bal_form" class="card p-5 shadow-sm">
         <h2 id="title-form-balanca" class="text-lg font-bold mb-4">⚖️ Novo Recebimento de Carga & Destinação de Baia/Local</h2>
         <form id="form-balanca" onsubmit="saveRecebimento(event)" class="grid grid-cols-1 md:grid-cols-4 gap-4 text-sm">
           <input type="hidden" id="edit-rec-id" value="" />
@@ -644,7 +662,22 @@
           </div>
           <div>
             <label class="block font-semibold mb-1">Data Envio Amostra Lab</label>
-            <input type="date" id="rec-data-envio-lab" class="w-full border rounded-lg p-2" />
+            <div class="flex gap-1.5 items-center">
+              <input type="date" id="rec-data-envio-lab" oninput="handleRecDataEnvioChange()" class="flex-1 min-w-0 border rounded-lg p-2" />
+              <button type="button" onclick="clearRecDataEnvioLab()" title="Apagar data de envio ao laboratório" class="px-2.5 py-2 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 font-bold text-xs whitespace-nowrap no-print btn-outline-sun">✕ Limpar</button>
+            </div>
+            <label class="inline-flex items-center gap-1.5 mt-1.5 text-xs text-gray-700 cursor-pointer select-none">
+              <input type="checkbox" id="rec-nao-enviado-lab" onchange="toggleRecNaoEnviadoLab()" class="w-3.5 h-3.5 accent-amber-600" />
+              <span>Não enviado ao laboratório</span>
+            </label>
+            <div id="rec-motivo-nao-envio-wrap" class="hidden mt-1.5">
+              <input type="text" id="rec-motivo-nao-envio-lab" list="dl-motivo-nao-envio-lab" placeholder="Motivo (ex.: Decisão do proprietário)" class="w-full border border-amber-300 bg-amber-50/50 rounded-lg p-1.5 text-xs" />
+            </div>
+            <datalist id="dl-motivo-nao-envio-lab">
+              <option value="Decisão do proprietário"></option>
+              <option value="Lote já possui laudo"></option>
+              <option value="Dispensa técnica"></option>
+            </datalist>
           </div>
           <div>
             <label class="block font-semibold mb-1">Placa Veículo / Motorista</label>
@@ -681,7 +714,7 @@
       </div>
 
       <!-- Histórico de Pesagens -->
-      <div class="card p-5 shadow-sm overflow-x-auto">
+      <div data-print-item="bal_historico" class="card p-5 shadow-sm overflow-x-auto">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
           <h3 class="font-bold text-base">📑 Histórico de Recebimentos, Tickets & Localização Física</h3>
           <span id="balanca-filter-count" class="text-xs font-semibold opacity-75"></span>
@@ -723,7 +756,7 @@
     <!-- ==================== TAB 4: QUALIDADE & LAUDOS MAPA ==================== -->
     <section id="view-qualidade" class="hidden space-y-6">
       <div class="print-section-title">🔬 Qualidade & Auditoria de Laudos MAPA</div>
-      <div class="card p-5 shadow-sm print-hide">
+      <div data-print-item="qual_auditoria" data-print-display="block" class="card p-5 shadow-sm print-hide">
         <h2 class="text-lg font-bold mb-2">🔬 Auditoria Laboratorial & Conformidade Legal MAPA</h2>
         <p class="text-xs opacity-80 mb-4">Selecione um lote recebido para lançar os resultados do laudo e comparar automaticamente: <strong>Tolerância Legal MAPA × Garantia do Fornecedor × Laudo Real</strong>.</p>
 
@@ -734,7 +767,17 @@
           </div>
           <div>
             <label class="block font-semibold mb-1">Data Envio ao Laboratório</label>
-            <input type="date" id="qual-data-envio" onchange="updateDataEnvioLab()" class="w-full border rounded-lg p-2" />
+            <div class="flex gap-1.5 items-center">
+              <input type="date" id="qual-data-envio" onchange="handleQualDataEnvioChange()" class="flex-1 min-w-0 border rounded-lg p-2" />
+              <button type="button" onclick="clearQualDataEnvioLab()" title="Apagar data de envio ao laboratório" class="px-2.5 py-2 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 font-bold text-xs whitespace-nowrap no-print btn-outline-sun">✕ Limpar</button>
+            </div>
+            <label class="inline-flex items-center gap-1.5 mt-1.5 text-xs text-gray-700 cursor-pointer select-none">
+              <input type="checkbox" id="qual-nao-enviado-lab" onchange="toggleQualNaoEnviadoLab()" class="w-3.5 h-3.5 accent-amber-600" />
+              <span>Não enviado ao laboratório</span>
+            </label>
+            <div id="qual-motivo-nao-envio-wrap" class="hidden mt-1.5">
+              <input type="text" id="qual-motivo-nao-envio-lab" list="dl-motivo-nao-envio-lab" oninput="updateDataEnvioLab(false)" onchange="updateDataEnvioLab(true)" placeholder="Motivo (ex.: Decisão do proprietário)" class="w-full border border-amber-300 bg-amber-50/50 rounded-lg p-1.5 text-xs" />
+            </div>
           </div>
           <div>
             <label class="block font-semibold mb-1">Data Resultado / Laboratório</label>
@@ -747,10 +790,10 @@
       </div>
 
       <!-- Parecer Registrado completo de cada lote auditado (exibido apenas na impressão) -->
-      <div id="print-qualidade-pareceres" class="print-only-block space-y-4"></div>
+      <div id="print-qualidade-pareceres" data-print-item="qual_pareceres" class="print-only-block space-y-4"></div>
 
       <!-- Registro de Não Conformidades (RNC) -->
-      <div class="card p-5 shadow-sm">
+      <div data-print-item="qual_rnc" class="card p-5 shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
           <h3 class="font-bold text-base">🚨 Registro de Não Conformidades (RNC) & Lotes Auditados</h3>
           <div class="flex items-center gap-2">
@@ -804,7 +847,7 @@
       </div>
 
       <!-- Mapa Visual / Resumo de Ocupação -->
-      <div class="card p-5 shadow-sm">
+      <div data-print-item="est_mapa_baias" class="card p-5 shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div>
             <h2 class="text-base font-bold">🏢 Mapa de Armazenagem — Ocupação por Local e Baia</h2>
@@ -817,7 +860,7 @@
         <div id="mapa-baias-cards" class="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm"></div>
       </div>
 
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 no-print">
+      <div data-print-item="est_forms" data-print-display="grid" class="grid grid-cols-1 lg:grid-cols-3 gap-6 no-print">
         <!-- Saída para Talhão -->
         <div class="card p-5 shadow-sm">
           <h2 id="title-form-saida" class="text-base font-bold mb-3">🚜 Baixa de Insumo para Talhão</h2>
@@ -916,7 +959,7 @@
       </div>
 
       <!-- Total Consolidado por Produto -->
-      <div class="card p-5 shadow-sm overflow-x-auto">
+      <div data-print-item="est_total_produto" class="card p-5 shadow-sm overflow-x-auto">
         <h3 class="font-bold text-base mb-1">📊 Total Consolidado por Produto (Todas as Baias)</h3>
         <p class="text-xs opacity-75 mb-3">Soma automática de todos os locais e baias para cada insumo.</p>
         <table class="w-full text-left border-collapse text-xs sm:text-sm">
@@ -936,7 +979,7 @@
       </div>
 
       <!-- Posição Atual de Estoque Detalhada por Baia -->
-      <div class="card p-5 shadow-sm overflow-x-auto">
+      <div data-print-item="est_detalhado_baia" class="card p-5 shadow-sm overflow-x-auto">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
           <h3 class="font-bold text-base">📦 Posição Consolidada de Estoque por Local & Baia</h3>
           <button onclick="exportEstoqueCSV()" class="px-3 py-1.5 bg-emerald-800 hover:bg-emerald-700 text-white font-bold rounded-lg text-xs no-print">
@@ -960,7 +1003,7 @@
       </div>
 
       <!-- Histórico de Baixas / Saídas para Talhão -->
-      <div class="card p-5 shadow-sm overflow-x-auto">
+      <div data-print-item="est_historico_baixas" class="card p-5 shadow-sm overflow-x-auto">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div>
             <h3 class="font-bold text-base">🚜 Histórico de Baixas / Saídas para Talhão</h3>
@@ -991,8 +1034,8 @@
       </div>
 
       <!-- Resumo de Custos Baixados por Talhão & por Local/Baia -->
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div class="card p-5 shadow-sm overflow-x-auto">
+      <div data-print-group="est_custos" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div data-print-item="est_custo_talhao" class="card p-5 shadow-sm overflow-x-auto">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div>
               <h3 class="font-bold text-base">💰 Custo Baixado por Talhão (Saídas)</h3>
@@ -1014,7 +1057,7 @@
           </table>
         </div>
 
-        <div class="card p-5 shadow-sm overflow-x-auto">
+        <div data-print-item="est_custo_local" class="card p-5 shadow-sm overflow-x-auto">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div>
               <h3 class="font-bold text-base">🏢 Custo Baixado por Local & Baia (Saídas + Transferências)</h3>
@@ -1037,7 +1080,7 @@
       </div>
 
       <!-- Gerenciar Locais de Armazenagem -->
-      <div class="card p-5 shadow-sm space-y-4">
+      <div data-print-item="est_locais" class="card p-5 shadow-sm space-y-4">
         <h3 class="font-bold text-base">🏗️ Gerenciar Locais de Armazenagem (Galpão / Pátio / Tulha)</h3>
         <form id="form-local-estoque" onsubmit="saveLocalEstoque(event)" class="flex flex-wrap gap-3 text-sm no-print">
           <input type="hidden" id="edit-local-id" value="" />
@@ -1053,7 +1096,7 @@
     <!-- ==================== TAB 6: FORNECEDORES & GARANTIAS ==================== -->
     <section id="view-fornecedores" class="hidden space-y-6">
       <div class="print-section-title">🏭 Fornecedores & Fichas Técnicas de Garantias</div>
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 no-print">
+      <div data-print-item="forn_forms" data-print-display="grid" class="grid grid-cols-1 lg:grid-cols-2 gap-6 no-print">
         <div class="card p-5 shadow-sm">
           <h2 id="title-form-forn" class="text-base font-bold mb-3">🏭 Cadastrar Fornecedor</h2>
           <form id="form-fornecedor" onsubmit="saveFornecedor(event)" class="space-y-3 text-sm">
@@ -1115,7 +1158,7 @@
         </div>
       </div>
 
-      <div class="card p-5 shadow-sm">
+      <div data-print-item="forn_lista" class="card p-5 shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
           <h3 class="font-bold text-base">📑 Fornecedores & Fichas Cadastradas</h3>
           <span id="forn-filter-count" class="text-xs font-semibold opacity-75"></span>
@@ -1156,7 +1199,7 @@
       </div>
 
       <!-- KPIs Consolidados de Talhões -->
-      <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+      <div data-print-item="tal_kpis" class="grid grid-cols-2 lg:grid-cols-5 gap-3">
         <div class="card p-3.5 shadow-sm">
           <div class="text-[11px] font-bold uppercase opacity-70">Área Total</div>
           <div id="tal-kpi-area" class="text-xl font-extrabold text-emerald-800 mt-0.5">0,00 ha</div>
@@ -1184,7 +1227,7 @@
       </div>
 
       <!-- Formulário Completo de Cadastro/Edição -->
-      <div class="card p-5 shadow-sm no-print">
+      <div data-print-item="tal_form" data-print-display="block" class="card p-5 shadow-sm no-print">
         <h3 id="title-form-talhao" class="text-sm font-extrabold text-emerald-950 mb-3">🌿 Cadastrar Novo Talhão / Gleba</h3>
         <form id="form-talhao" onsubmit="saveTalhao(event)" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3 text-xs sm:text-sm">
           <input type="hidden" id="edit-talhao-id" value="" />
@@ -1293,7 +1336,7 @@
       </div>
 
       <!-- Tabelas agrupadas por Fazenda -->
-      <div id="lista-talhoes" class="space-y-4"></div>
+      <div id="lista-talhoes" data-print-item="tal_tabela" class="space-y-4"></div>
     </section>
 
   </main>
@@ -1432,7 +1475,7 @@
 
   <!-- ==================== MODAL: CONFIGURAÇÃO DE IMPRESSÃO / PDF ==================== -->
   <div id="print-config-modal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-    <div class="bg-white text-gray-900 rounded-xl shadow-2xl max-w-md w-full p-5 space-y-4 border border-gray-200 max-h-[90vh] overflow-y-auto">
+    <div class="bg-white text-gray-900 rounded-xl shadow-2xl max-w-xl w-full p-5 space-y-4 border border-gray-200 max-h-[90vh] overflow-y-auto">
       <div class="flex items-center justify-between border-b pb-2">
         <h3 class="text-lg font-bold text-emerald-900">🖨️ Configurar Impressão / PDF</h3>
         <button type="button" onclick="closeModal('print-config-modal')" class="text-gray-500 hover:text-gray-800 font-bold text-lg px-2">✕</button>
@@ -1444,57 +1487,35 @@
           <label class="block text-xs font-semibold text-gray-700 mb-0.5">Nome da Fazenda</label>
           <input type="text" id="print-cfg-fazenda" placeholder="Ex: Fazenda Boa Esperança" class="w-full border rounded-lg p-1.5 text-sm bg-white" />
         </div>
-        <div>
-          <label class="block text-xs font-semibold text-gray-700 mb-0.5">Nome do Proprietário</label>
-          <input type="text" id="print-cfg-proprietario" placeholder="Ex: João da Silva" class="w-full border rounded-lg p-1.5 text-sm bg-white" />
-        </div>
-        <div>
-          <label class="block text-xs font-semibold text-gray-700 mb-0.5">Responsável pelos Recebimentos</label>
-          <input type="text" id="print-cfg-responsavel" placeholder="Ex: Carlos Mendes" class="w-full border rounded-lg p-1.5 text-sm bg-white" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 mb-0.5">Nome do Proprietário</label>
+            <input type="text" id="print-cfg-proprietario" placeholder="Ex: João da Silva" class="w-full border rounded-lg p-1.5 text-sm bg-white" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 mb-0.5">Responsável pelos Recebimentos</label>
+            <input type="text" id="print-cfg-responsavel" placeholder="Ex: Carlos Mendes" class="w-full border rounded-lg p-1.5 text-sm bg-white" />
+          </div>
         </div>
       </div>
 
-      <p class="text-xs text-gray-600">Marque as seções que deseja incluir no relatório impresso ou PDF:</p>
-      <div class="space-y-1.5 text-sm">
-        <label class="flex items-center gap-2 p-2 rounded border hover:bg-emerald-50 cursor-pointer">
-          <input type="checkbox" id="chk-print-dashboard" checked class="w-4 h-4 accent-emerald-700" />
-          <span><strong>📊 Visão Geral</strong> (KPIs, Alertas & Progresso)</span>
-        </label>
-        <label class="flex items-center gap-2 p-2 rounded border hover:bg-emerald-50 cursor-pointer">
-          <input type="checkbox" id="chk-print-atividades" class="w-4 h-4 accent-emerald-700" />
-          <span><strong>📋 Atividades & O.S.</strong> (Campo & Infraestrutura)</span>
-        </label>
-        <label class="flex items-center gap-2 p-2 rounded border hover:bg-emerald-50 cursor-pointer">
-          <input type="checkbox" id="chk-print-balanca" class="w-4 h-4 accent-emerald-700" />
-          <span><strong>⚖️ Balança & Recebimento</strong> (Histórico de Pesagens)</span>
-        </label>
-        <label class="flex items-center gap-2 p-2 rounded border hover:bg-emerald-50 cursor-pointer">
-          <input type="checkbox" id="chk-print-qualidade" class="w-4 h-4 accent-emerald-700" />
-          <span><strong>🔬 Qualidade & Laudos MAPA</strong> (RNC & Auditados)</span>
-        </label>
-        <label class="flex items-center gap-2 p-2 rounded border hover:bg-emerald-50 cursor-pointer">
-          <input type="checkbox" id="chk-print-estoque" class="w-4 h-4 accent-emerald-700" />
-          <span><strong>📦 Estoque & Baias</strong> (Mapa, Total e Detalhado)</span>
-        </label>
-        <label class="flex items-center gap-2 p-2 rounded border hover:bg-emerald-50 cursor-pointer">
-          <input type="checkbox" id="chk-print-fornecedores" class="w-4 h-4 accent-emerald-700" />
-          <span><strong>🏭 Fornecedores & Garantias</strong></span>
-        </label>
-        <label class="flex items-center gap-2 p-2 rounded border hover:bg-emerald-50 cursor-pointer">
-          <input type="checkbox" id="chk-print-talhoes" class="w-4 h-4 accent-emerald-700" />
-          <span><strong>🌿 Talhões & Manejo</strong></span>
-        </label>
-      </div>
-      <div class="pt-2 border-t space-y-2 text-xs">
-        <label class="flex items-center gap-2 cursor-pointer text-gray-700">
-          <input type="checkbox" id="chk-print-forms" class="w-3.5 h-3.5 accent-emerald-700" />
-          <span>Incluir formulários de cadastro (desmarcado = mais limpo)</span>
-        </label>
-        <div class="flex gap-2 justify-between items-center pt-1">
-          <button type="button" onclick="toggleAllPrintChecks(true)" class="text-emerald-800 hover:underline font-semibold">Marcar todas</button>
-          <button type="button" onclick="toggleAllPrintChecks(false)" class="text-gray-600 hover:underline font-semibold">Limpar seleção</button>
+      <div class="space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <p class="text-xs text-gray-600 font-medium">Escolha exatamente o que imprimir em cada aba (suas escolhas ficam salvas):</p>
+          <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+            <button type="button" onclick="selectOnlyCurrentTabPrint()" class="px-2 py-1 rounded bg-emerald-100 hover:bg-emerald-200 text-emerald-900 font-bold border border-emerald-300">📄 Só Aba Atual</button>
+            <button type="button" onclick="toggleAllPrintChecks(true)" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-emerald-900 font-semibold border border-slate-300">Marcar Tudo</button>
+            <button type="button" onclick="toggleAllPrintChecks(false)" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-gray-700 font-semibold border border-slate-300">Limpar</button>
+          </div>
+        </div>
+
+        <div id="print-sections-tree" class="space-y-2 text-sm"></div>
+
+        <div id="print-selection-summary" class="text-xs font-semibold text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2 flex items-center justify-between">
+          <span>Nenhum item selecionado</span>
         </div>
       </div>
+
       <div class="flex justify-end gap-2 pt-2 border-t">
         <button type="button" onclick="closeModal('print-config-modal')" class="px-4 py-2 rounded-lg bg-gray-200 hover:bg-gray-300 text-gray-800 font-semibold text-sm">Cancelar</button>
         <button type="button" onclick="executeConfiguredPrint()" class="px-4 py-2 rounded-lg bg-emerald-800 hover:bg-emerald-700 text-white font-bold text-sm">🖨️ Imprimir Agora</button>
@@ -1844,9 +1865,12 @@
       const rawTalhoes = Array.isArray(s.talhoes) ? s.talhoes : (Array.isArray(s.plots) ? s.plots : []);
       const rawAtividades = Array.isArray(s.atividades) ? s.atividades : (Array.isArray(s.activities) ? s.activities : []);
 
+      const printPrefs = (s.printPrefs && typeof s.printPrefs === 'object' && !Array.isArray(s.printPrefs)) ? { ...s.printPrefs } : null;
+
       return {
         configFazenda: { nomeFazenda, proprietario, responsavelRecebimentos },
         sunMode: Boolean(s.sunMode),
+        printPrefs,
         locaisEstoque: Array.isArray(s.locaisEstoque) && s.locaisEstoque.length ? s.locaisEstoque : defaults.locaisEstoque,
         fornecedores: Array.isArray(s.fornecedores) ? s.fornecedores : [],
         fichas: Array.isArray(s.fichas) ? s.fichas : [],
@@ -2477,6 +2501,114 @@
       }
     }
 
+    function formatEnvioLabText(r) {
+      if (!r) return '—';
+      if (r.dataEnvioLab) return formatDateBR(r.dataEnvioLab);
+      if (r.naoEnviadoLab) {
+        const motivo = (r.motivoNaoEnvioLab || '').trim();
+        return motivo ? `Não enviado (${motivo})` : 'Não enviado';
+      }
+      return '—';
+    }
+
+    function setRecEnvioLabUI(dataEnvioLab = '', naoEnviadoLab = false, motivoNaoEnvioLab = '') {
+      const dateEl = document.getElementById('rec-data-envio-lab');
+      const chkEl = document.getElementById('rec-nao-enviado-lab');
+      const wrapEl = document.getElementById('rec-motivo-nao-envio-wrap');
+      const motivoEl = document.getElementById('rec-motivo-nao-envio-lab');
+      const naoEnv = !dataEnvioLab && Boolean(naoEnviadoLab);
+      if (dateEl) dateEl.value = dataEnvioLab || '';
+      if (chkEl) chkEl.checked = naoEnv;
+      if (motivoEl) motivoEl.value = naoEnv ? (motivoNaoEnvioLab || '') : '';
+      if (wrapEl) wrapEl.classList.toggle('hidden', !naoEnv);
+    }
+
+    function clearRecDataEnvioLab() {
+      const dateEl = document.getElementById('rec-data-envio-lab');
+      if (dateEl) dateEl.value = '';
+      showToast('Data de envio ao laboratório apagada. Salve para confirmar.');
+    }
+
+    function handleRecDataEnvioChange() {
+      const dateEl = document.getElementById('rec-data-envio-lab');
+      if (dateEl && dateEl.value) {
+        const chkEl = document.getElementById('rec-nao-enviado-lab');
+        const wrapEl = document.getElementById('rec-motivo-nao-envio-wrap');
+        const motivoEl = document.getElementById('rec-motivo-nao-envio-lab');
+        if (chkEl) chkEl.checked = false;
+        if (motivoEl) motivoEl.value = '';
+        if (wrapEl) wrapEl.classList.add('hidden');
+      }
+    }
+
+    function toggleRecNaoEnviadoLab() {
+      const chkEl = document.getElementById('rec-nao-enviado-lab');
+      const dateEl = document.getElementById('rec-data-envio-lab');
+      const wrapEl = document.getElementById('rec-motivo-nao-envio-wrap');
+      const motivoEl = document.getElementById('rec-motivo-nao-envio-lab');
+      const checked = Boolean(chkEl && chkEl.checked);
+      if (checked) {
+        if (dateEl) dateEl.value = '';
+        if (wrapEl) wrapEl.classList.remove('hidden');
+        if (motivoEl) motivoEl.focus();
+      } else {
+        if (motivoEl) motivoEl.value = '';
+        if (wrapEl) wrapEl.classList.add('hidden');
+      }
+    }
+
+    function syncQualEnvioLabUI(r) {
+      const dateEl = document.getElementById('qual-data-envio');
+      const chkEl = document.getElementById('qual-nao-enviado-lab');
+      const wrapEl = document.getElementById('qual-motivo-nao-envio-wrap');
+      const motivoEl = document.getElementById('qual-motivo-nao-envio-lab');
+      const dataVal = r ? (r.dataEnvioLab || '') : '';
+      const naoEnv = Boolean(r && !dataVal && r.naoEnviadoLab);
+      if (dateEl) dateEl.value = dataVal;
+      if (chkEl) chkEl.checked = naoEnv;
+      if (motivoEl) motivoEl.value = naoEnv ? (r.motivoNaoEnvioLab || '') : '';
+      if (wrapEl) wrapEl.classList.toggle('hidden', !naoEnv);
+    }
+
+    function clearQualDataEnvioLab() {
+      const dateEl = document.getElementById('qual-data-envio');
+      if (dateEl) dateEl.value = '';
+      updateDataEnvioLab(true);
+      if (document.getElementById('qual-lote-select').value) {
+        showToast('Data de envio ao laboratório apagada.');
+      }
+    }
+
+    function handleQualDataEnvioChange() {
+      const dateEl = document.getElementById('qual-data-envio');
+      if (dateEl && dateEl.value) {
+        const chkEl = document.getElementById('qual-nao-enviado-lab');
+        const wrapEl = document.getElementById('qual-motivo-nao-envio-wrap');
+        const motivoEl = document.getElementById('qual-motivo-nao-envio-lab');
+        if (chkEl) chkEl.checked = false;
+        if (motivoEl) motivoEl.value = '';
+        if (wrapEl) wrapEl.classList.add('hidden');
+      }
+      updateDataEnvioLab(true);
+    }
+
+    function toggleQualNaoEnviadoLab() {
+      const chkEl = document.getElementById('qual-nao-enviado-lab');
+      const dateEl = document.getElementById('qual-data-envio');
+      const wrapEl = document.getElementById('qual-motivo-nao-envio-wrap');
+      const motivoEl = document.getElementById('qual-motivo-nao-envio-lab');
+      const checked = Boolean(chkEl && chkEl.checked);
+      if (checked) {
+        if (dateEl) dateEl.value = '';
+        if (wrapEl) wrapEl.classList.remove('hidden');
+        if (motivoEl) motivoEl.focus();
+      } else {
+        if (motivoEl) motivoEl.value = '';
+        if (wrapEl) wrapEl.classList.add('hidden');
+      }
+      updateDataEnvioLab(true);
+    }
+
     function saveRecebimento(e) {
       e.preventDefault();
       const editId = document.getElementById('edit-rec-id').value;
@@ -2503,6 +2635,9 @@
       const novoProduto = document.getElementById('rec-produto').value.trim();
       const novoLocal = document.getElementById('rec-local-estoque').value;
       const novaBaia = document.getElementById('rec-baia').value.trim();
+      const recDataEnvioLab = document.getElementById('rec-data-envio-lab').value || '';
+      const recNaoEnviadoLab = !recDataEnvioLab && Boolean(document.getElementById('rec-nao-enviado-lab')?.checked);
+      const recMotivoNaoEnvioLab = recNaoEnviadoLab ? (document.getElementById('rec-motivo-nao-envio-lab')?.value.trim() || '') : '';
 
       if (editId) {
         const idx = state.recebimentos.findIndex(x => x.id === editId);
@@ -2548,11 +2683,17 @@
           custoNFKg: valorNF / pesoNF,
           custoRealKg: valorNF / liquido,
           statusQualidade: document.getElementById('rec-status-qualidade').value,
-          dataEnvioLab: document.getElementById('rec-data-envio-lab').value || '',
+          dataEnvioLab: recDataEnvioLab,
+          naoEnviadoLab: recNaoEnviadoLab,
+          motivoNaoEnvioLab: recMotivoNaoEnvioLab,
           placa: document.getElementById('rec-placa').value,
           garantias: ficha ? { ...ficha.garantias } : (old.garantias || {}),
           anexo: currentAttachment !== null ? currentAttachment : old.anexo
         };
+        const curQualSel = document.getElementById('qual-lote-select');
+        if (curQualSel && curQualSel.value === editId) {
+          syncQualEnvioLabUI(state.recebimentos[idx]);
+        }
         cancelEditRecebimento();
         saveState();
         showToast('Carga recebida atualizada com sucesso!');
@@ -2576,7 +2717,9 @@
           custoNFKg: valorNF / pesoNF,
           custoRealKg: valorNF / liquido,
           statusQualidade: document.getElementById('rec-status-qualidade').value,
-          dataEnvioLab: document.getElementById('rec-data-envio-lab').value || '',
+          dataEnvioLab: recDataEnvioLab,
+          naoEnviadoLab: recNaoEnviadoLab,
+          motivoNaoEnvioLab: recMotivoNaoEnvioLab,
           placa: document.getElementById('rec-placa').value,
           garantias: ficha ? { ...ficha.garantias } : {},
           laudo: null,
@@ -2585,6 +2728,7 @@
         currentAttachment = null;
         document.getElementById('form-balanca').reset();
         document.getElementById('rec-data').value = getOffsetDateStr(0);
+        setRecEnvioLabUI('', false, '');
         document.getElementById('rec-anexo-status').textContent = 'Nenhum arquivo anexado';
         calcRecebimentoPreview();
         saveState();
@@ -2622,7 +2766,7 @@
         statusSel.appendChild(opt);
       }
       statusSel.value = r.statusQualidade || 'Quarentena';
-      document.getElementById('rec-data-envio-lab').value = r.dataEnvioLab || '';
+      setRecEnvioLabUI(r.dataEnvioLab || '', Boolean(r.naoEnviadoLab), r.motivoNaoEnvioLab || '');
       document.getElementById('rec-placa').value = r.placa || '';
       currentAttachment = null;
       document.getElementById('rec-anexo-status').textContent = r.anexo ? `Mantido: ${r.anexo.name}` : 'Nenhum arquivo anexado';
@@ -2639,6 +2783,7 @@
       currentAttachment = null;
       document.getElementById('form-balanca').reset();
       document.getElementById('rec-data').value = getOffsetDateStr(0);
+      setRecEnvioLabUI('', false, '');
       document.getElementById('rec-anexo-status').textContent = 'Nenhum arquivo anexado';
       document.getElementById('title-form-balanca').textContent = '⚖️ Novo Recebimento de Carga & Destinação de Baia/Local';
       document.getElementById('btn-save-rec').textContent = '✔️ Registrar Pesagem, Lote & Baia';
@@ -2655,6 +2800,14 @@
         () => {
           state.recebimentos = state.recebimentos.filter(x => x.id !== id);
           if (document.getElementById('edit-rec-id').value === id) cancelEditRecebimento();
+          const curQualSel = document.getElementById('qual-lote-select');
+          if (curQualSel && curQualSel.value === id) {
+            curQualSel.value = '';
+            document.getElementById('qual-dynamic-fields').innerHTML = '';
+            document.getElementById('qual-audit-result').innerHTML = '';
+            document.getElementById('qual-lab').value = '';
+            syncQualEnvioLabUI(null);
+          }
           saveState();
           showToast('Carga recebida excluída.');
         }
@@ -2667,7 +2820,7 @@
       const forn = state.fornecedores.find(f => f.id === r.fornecedorId)?.nome || 'Fornecedor';
       const tipoVar = r.difKg < 0 ? 'Quebra' : (r.difKg > 0 ? 'Sobra' : 'Exato');
       const sinal = r.difKg > 0 ? '+' : '';
-      const msg = `*CONFERÊNCIA DE BALANÇA - ${(state.configFazenda.nomeFazenda || 'Fazenda').toUpperCase()}*\n📅 Data: ${formatDateBR(r.data)} | Ticket: ${r.ticket}\n🏭 Fornecedor: ${forn}\n📦 Produto: ${r.produto} (Lote: ${r.lote})\n🏢 Local: ${r.localEstoque || '-'} | 📍 ${r.baia || '-'}\n📄 NF ${r.nf}: ${r.pesoNF.toLocaleString('pt-BR')} kg\n⚖️ Líquido Balança: ${r.pesoLiquido.toLocaleString('pt-BR')} kg\n📊 Diferença (${tipoVar}): ${sinal}${r.difKg.toFixed(2)} kg (${sinal}${r.difPerc.toFixed(2)}%)\n💰 Custo Real: R$ ${(r.custoRealKg * 1000).toFixed(2)}/t\n🔬 Qualidade: ${r.statusQualidade}`;
+      const msg = `*CONFERÊNCIA DE BALANÇA - ${(state.configFazenda.nomeFazenda || 'Fazenda').toUpperCase()}*\n📅 Data: ${formatDateBR(r.data)} | Ticket: ${r.ticket}\n🏭 Fornecedor: ${forn}\n📦 Produto: ${r.produto} (Lote: ${r.lote})\n🏢 Local: ${r.localEstoque || '-'} | 📍 ${r.baia || '-'}\n📄 NF ${r.nf}: ${r.pesoNF.toLocaleString('pt-BR')} kg\n⚖️ Líquido Balança: ${r.pesoLiquido.toLocaleString('pt-BR')} kg\n📊 Diferença (${tipoVar}): ${sinal}${r.difKg.toFixed(2)} kg (${sinal}${r.difPerc.toFixed(2)}%)\n💰 Custo Real: R$ ${(r.custoRealKg * 1000).toFixed(2)}/t\n🔬 Qualidade: ${r.statusQualidade}\n🔬 Envio Lab: ${formatEnvioLabText(r)}`;
       window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
     }
 
@@ -2690,20 +2843,31 @@
         </div>`;
     }
 
-    function updateDataEnvioLab() {
+    function updateDataEnvioLab(shouldRender = true) {
       const id = document.getElementById('qual-lote-select').value;
       if (!id) return;
       const r = state.recebimentos.find(x => x.id === id);
       if (!r) return;
-      r.dataEnvioLab = document.getElementById('qual-data-envio').value || '';
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        const txt = document.getElementById('save-status-text');
-        if (txt) {
-          txt.textContent = 'Gravando...';
-          setTimeout(() => { txt.textContent = 'Salvo Offline'; }, 400);
-        }
-      } catch (err) {}
+      const dataVal = document.getElementById('qual-data-envio').value || '';
+      const naoEnv = !dataVal && Boolean(document.getElementById('qual-nao-enviado-lab')?.checked);
+      r.dataEnvioLab = dataVal;
+      r.naoEnviadoLab = naoEnv;
+      r.motivoNaoEnvioLab = naoEnv ? (document.getElementById('qual-motivo-nao-envio-lab')?.value.trim() || '') : '';
+      if (document.getElementById('edit-rec-id').value === id) {
+        setRecEnvioLabUI(r.dataEnvioLab, r.naoEnviadoLab, r.motivoNaoEnvioLab);
+      }
+      if (shouldRender) {
+        saveState();
+      } else {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          const txt = document.getElementById('save-status-text');
+          if (txt) {
+            txt.textContent = 'Gravando...';
+            setTimeout(() => { txt.textContent = 'Salvo Offline'; }, 400);
+          }
+        } catch (err) {}
+      }
     }
 
     function loadLoteForQuality() {
@@ -2713,12 +2877,18 @@
       resultBox.innerHTML = '';
       if (!id) {
         container.innerHTML = '';
-        document.getElementById('qual-data-envio').value = '';
+        syncQualEnvioLabUI(null);
         document.getElementById('qual-lab').value = '';
         return;
       }
       const r = state.recebimentos.find(x => x.id === id);
-      document.getElementById('qual-data-envio').value = r.dataEnvioLab || '';
+      if (!r) {
+        container.innerHTML = '';
+        syncQualEnvioLabUI(null);
+        document.getElementById('qual-lab').value = '';
+        return;
+      }
+      syncQualEnvioLabUI(r);
       document.getElementById('qual-lab').value = r.laudo?.lab || '';
       const g = r.garantias || {};
       const l = r.laudo?.valores || {};
@@ -2890,7 +3060,11 @@
         document.getElementById('qual-ressalva')?.focus();
         return;
       }
-      r.dataEnvioLab = document.getElementById('qual-data-envio').value || '';
+      const qualDataEnvio = document.getElementById('qual-data-envio').value || '';
+      const qualNaoEnviado = !qualDataEnvio && Boolean(document.getElementById('qual-nao-enviado-lab')?.checked);
+      r.dataEnvioLab = qualDataEnvio;
+      r.naoEnviadoLab = qualNaoEnviado;
+      r.motivoNaoEnvioLab = qualNaoEnviado ? (document.getElementById('qual-motivo-nao-envio-lab')?.value.trim() || '') : '';
       const lab = document.getElementById('qual-lab').value || 'Laboratório Credenciado';
       const novaBaia = document.getElementById('qual-nova-baia')?.value.trim();
       if (novaBaia && novaBaia !== r.baia) {
@@ -3572,7 +3746,7 @@
         if (balDataFinal && (!r.data || r.data > balDataFinal)) return false;
         if (balSearch) {
           const fornNome = state.fornecedores.find(f => f.id === r.fornecedorId)?.nome || '';
-          const blob = `${r.ticket} ${r.nf} ${r.produto} ${r.lote} ${r.localEstoque} ${r.baia} ${r.placa} ${fornNome}`.toLowerCase();
+          const blob = `${r.ticket} ${r.nf} ${r.produto} ${r.lote} ${r.localEstoque} ${r.baia} ${r.placa} ${fornNome} ${r.naoEnviadoLab ? 'não enviado nao enviado' : ''} ${r.motivoNaoEnvioLab || ''}`.toLowerCase();
           if (!blob.includes(balSearch)) return false;
         }
         return true;
@@ -3590,7 +3764,7 @@
           <td class="p-2">${r.pesoNF.toLocaleString('pt-BR')} kg</td>
           <td class="p-2 font-bold">${r.pesoLiquido.toLocaleString('pt-BR')} kg</td>
           <td class="p-2"><span class="${v.colorClass}">${sinal}${r.difPerc.toFixed(2)}%</span><br><span class="text-[11px] opacity-80">${v.shortLabel} (${sinal}${(r.difKg ?? (r.pesoLiquido - r.pesoNF)).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} kg)</span></td>
-          <td class="p-2"><span class="px-2 py-0.5 rounded text-xs font-bold ${r.statusQualidade === 'Liberado' ? 'bg-emerald-100 text-emerald-900' : (r.statusQualidade === 'Quarentena' || r.statusQualidade === 'Liberado com Ressalvas') ? 'bg-amber-100 text-amber-900' : 'bg-red-100 text-red-900'}">${escapeHTML(r.statusQualidade)}</span></td>
+          <td class="p-2"><span class="px-2 py-0.5 rounded text-xs font-bold ${r.statusQualidade === 'Liberado' ? 'bg-emerald-100 text-emerald-900' : (r.statusQualidade === 'Quarentena' || r.statusQualidade === 'Liberado com Ressalvas') ? 'bg-amber-100 text-amber-900' : 'bg-red-100 text-red-900'}">${escapeHTML(r.statusQualidade)}</span><br>${r.dataEnvioLab ? `<span class="text-[11px] opacity-80 inline-block mt-0.5">🔬 Lab: ${formatDateBR(r.dataEnvioLab)}</span>` : (r.naoEnviadoLab ? `<span class="text-[11px] font-semibold text-amber-800 inline-block mt-0.5" title="${escapeHTML(r.motivoNaoEnvioLab || 'Não enviado ao laboratório')}">🔬 Lab: ${escapeHTML(formatEnvioLabText(r))}</span>` : `<span class="text-[11px] opacity-60 inline-block mt-0.5">🔬 Lab: —</span>`)}</td>
           <td class="p-2 space-x-1 whitespace-nowrap no-print">
             <button type="button" onclick="editRecebimento('${r.id}')" class="px-2 py-1 bg-amber-500 hover:bg-amber-600 text-white rounded text-xs font-bold" title="Editar carga recebida">✏️</button>
             <button type="button" onclick="deleteRecebimento('${r.id}')" class="px-2 py-1 bg-red-600 hover:bg-red-700 text-white rounded text-xs font-bold" title="Excluir carga recebida">🗑️</button>
@@ -4007,7 +4181,7 @@
       const headers = ['Data', 'Ticket', 'NF', 'Fornecedor', 'Produto', 'Norma', 'Lote', 'Local', 'Baia', 'Peso NF (kg)', 'Liquido (kg)', 'Dif (%)', 'Status', 'Ressalva', 'Envio Lab', 'Laboratorio', 'Glosa (R$)'];
       const rows = state.recebimentos.map(r => {
         const forn = state.fornecedores.find(f => f.id === r.fornecedorId)?.nome || '-';
-        return [r.data, r.ticket, r.nf, forn, r.produto, r.norma, r.lote, r.localEstoque, r.baia, r.pesoNF.toFixed(2).replace('.', ','), r.pesoLiquido.toFixed(2).replace('.', ','), r.difPerc.toFixed(2).replace('.', ','), r.statusQualidade, r.laudo?.ressalva || '', r.dataEnvioLab || '-', r.laudo?.lab || 'Pendente', r.laudo?.glosaFinanceira ? r.laudo.glosaFinanceira.toFixed(2).replace('.', ',') : '0,00'];
+        return [r.data, r.ticket, r.nf, forn, r.produto, r.norma, r.lote, r.localEstoque, r.baia, r.pesoNF.toFixed(2).replace('.', ','), r.pesoLiquido.toFixed(2).replace('.', ','), r.difPerc.toFixed(2).replace('.', ','), r.statusQualidade, r.laudo?.ressalva || '', (r.dataEnvioLab ? r.dataEnvioLab : (r.naoEnviadoLab ? formatEnvioLabText(r) : '-')), r.laudo?.lab || 'Pendente', r.laudo?.glosaFinanceira ? r.laudo.glosaFinanceira.toFixed(2).replace('.', ',') : '0,00'];
       });
       downloadCSVFile(`FazendaGestao_Qualidade_${getOffsetDateStr(0)}.csv`, headers, rows);
     }
@@ -4020,23 +4194,256 @@
       downloadCSVFile(`FazendaGestao_Atividades_${getOffsetDateStr(0)}.csv`, headers, rows);
     }
 
+    const PRINT_SECTIONS_CONFIG = [
+      {
+        key: 'dashboard',
+        label: '📊 Visão Geral',
+        items: [
+          { id: 'dash_kpis', label: 'KPIs Principais (Cargas, Quarentena, Estoque, Área, O.S.)' },
+          { id: 'dash_progresso', label: 'Progresso das Operações (Campo vs. Infraestrutura)' },
+          { id: 'dash_alertas', label: 'Alertas de Balança & Conformidade MAPA' },
+          { id: 'dash_prioridades', label: 'Prioridades Imediatas & O.S. Atrasadas' },
+          { id: 'dash_recentes', label: 'Últimos Recebimentos & Locais Armazenados' }
+        ]
+      },
+      {
+        key: 'atividades',
+        label: '📋 Atividades & O.S.',
+        items: [
+          { id: 'ativ_kpis', label: 'KPIs Rápidos de O.S. (Total, Pendentes, Em Campo, Concluídas, Atrasadas)' },
+          { id: 'ativ_lista', label: 'Lista de Ordens de Serviço (conforme filtros ativos na tela)' }
+        ]
+      },
+      {
+        key: 'balanca',
+        label: '⚖️ Balança & Recebimento',
+        items: [
+          { id: 'bal_form', label: 'Formulário de Novo Recebimento / Pesagem', isForm: true },
+          { id: 'bal_historico', label: 'Histórico de Recebimentos, Tickets & Localização Física' }
+        ]
+      },
+      {
+        key: 'qualidade',
+        label: '🔬 Qualidade & Laudos MAPA',
+        items: [
+          { id: 'qual_auditoria', label: 'Painel de Auditoria do Lote Selecionado na Tela', isForm: true },
+          { id: 'qual_pareceres', label: 'Pareceres Completos de Auditoria por Lote (Tabelas MAPA)' },
+          { id: 'qual_rnc', label: 'Registro de Não Conformidades (RNC) & Resumo de Lotes' }
+        ]
+      },
+      {
+        key: 'estoque',
+        label: '📦 Estoque & Baias',
+        items: [
+          { id: 'est_mapa_baias', label: 'Mapa de Armazenagem (Ocupação por Local e Baia)' },
+          { id: 'est_forms', label: 'Formulários de Baixa / Remanejamento / Transferência', isForm: true },
+          { id: 'est_total_produto', label: 'Total Consolidado por Produto (Todas as Baias)' },
+          { id: 'est_detalhado_baia', label: 'Posição Detalhada por Local & Baia' },
+          { id: 'est_historico_baixas', label: 'Histórico de Baixas / Saídas para Talhão' },
+          { id: 'est_custo_talhao', label: 'Resumo: Custo Baixado por Talhão (Saídas)' },
+          { id: 'est_custo_local', label: 'Resumo: Custo Baixado por Local & Baia (Saídas + Transf.)' },
+          { id: 'est_locais', label: 'Lista de Locais de Armazenagem (Galpões / Pátios / Tulhas)' }
+        ]
+      },
+      {
+        key: 'fornecedores',
+        label: '🏭 Fornecedores & Garantias',
+        items: [
+          { id: 'forn_forms', label: 'Formulários de Cadastro (Fornecedor & Ficha Técnica)', isForm: true },
+          { id: 'forn_lista', label: 'Lista de Fornecedores & Fichas Cadastradas' }
+        ]
+      },
+      {
+        key: 'talhoes',
+        label: '🌿 Talhões & Manejo',
+        items: [
+          { id: 'tal_kpis', label: 'KPIs Consolidados (Área, Talhões, Plantas, Idade, Cultivares)' },
+          { id: 'tal_form', label: 'Formulário de Cadastro de Talhão / Gleba', isForm: true },
+          { id: 'tal_tabela', label: 'Tabelas de Talhões agrupadas por Fazenda' }
+        ]
+      }
+    ];
+
+    const printExpandedTabs = new Set();
+
+    function getDefaultPrintPrefs(onlyTabKey = null) {
+      const prefs = {};
+      PRINT_SECTIONS_CONFIG.forEach(sec => {
+        sec.items.forEach(item => {
+          if (onlyTabKey) {
+            prefs[item.id] = (sec.key === onlyTabKey && !item.isForm);
+          } else {
+            prefs[item.id] = !item.isForm;
+          }
+        });
+      });
+      return prefs;
+    }
+
+    function ensurePrintPrefs(activeTabKey) {
+      const validIds = new Set();
+      PRINT_SECTIONS_CONFIG.forEach(sec => sec.items.forEach(item => validIds.add(item.id)));
+      const hasValidSaved = state.printPrefs && typeof state.printPrefs === 'object'
+        && Object.keys(state.printPrefs).some(k => validIds.has(k));
+      if (!hasValidSaved) {
+        state.printPrefs = getDefaultPrintPrefs(activeTabKey || 'dashboard');
+      } else {
+        PRINT_SECTIONS_CONFIG.forEach(sec => {
+          sec.items.forEach(item => {
+            if (typeof state.printPrefs[item.id] !== 'boolean') {
+              state.printPrefs[item.id] = false;
+            }
+          });
+        });
+      }
+    }
+
+    function savePrintPrefsSilent() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn('Falha ao salvar preferências de impressão:', e);
+      }
+    }
+
     function openPrintModal() {
       document.getElementById('print-cfg-fazenda').value = state.configFazenda.nomeFazenda || '';
       document.getElementById('print-cfg-proprietario').value = state.configFazenda.proprietario || '';
       document.getElementById('print-cfg-responsavel').value = state.configFazenda.responsavelRecebimentos || '';
       const activeId = document.querySelector('.tab-btn.active')?.id.replace('tab-', '') || 'dashboard';
-      ['dashboard', 'atividades', 'balanca', 'qualidade', 'estoque', 'fornecedores', 'talhoes'].forEach(k => {
-        const chk = document.getElementById('chk-print-' + k);
-        if (chk) chk.checked = (k === activeId);
-      });
+      ensurePrintPrefs(activeId);
+      printExpandedTabs.add(activeId);
+      renderPrintConfigTree();
       openModal('print-config-modal');
     }
 
+    function togglePrintTabExpand(tabKey) {
+      if (printExpandedTabs.has(tabKey)) printExpandedTabs.delete(tabKey);
+      else printExpandedTabs.add(tabKey);
+      renderPrintConfigTree();
+    }
+
+    function togglePrintSectionAll(tabKey) {
+      const sec = PRINT_SECTIONS_CONFIG.find(s => s.key === tabKey);
+      if (!sec) return;
+      ensurePrintPrefs(tabKey);
+      const anyChecked = sec.items.some(i => state.printPrefs[i.id]);
+      if (anyChecked) {
+        sec.items.forEach(i => { state.printPrefs[i.id] = false; });
+      } else {
+        sec.items.forEach(i => { state.printPrefs[i.id] = !i.isForm; });
+        printExpandedTabs.add(tabKey);
+      }
+      savePrintPrefsSilent();
+      renderPrintConfigTree();
+    }
+
+    function togglePrintSubItem(itemId, checked) {
+      ensurePrintPrefs();
+      state.printPrefs[itemId] = Boolean(checked);
+      savePrintPrefsSilent();
+      renderPrintConfigTree();
+    }
+
+    function selectOnlyCurrentTabPrint() {
+      const activeId = document.querySelector('.tab-btn.active')?.id.replace('tab-', '') || 'dashboard';
+      state.printPrefs = getDefaultPrintPrefs(activeId);
+      printExpandedTabs.clear();
+      printExpandedTabs.add(activeId);
+      savePrintPrefsSilent();
+      renderPrintConfigTree();
+    }
+
     function toggleAllPrintChecks(checked) {
-      ['dashboard', 'atividades', 'balanca', 'qualidade', 'estoque', 'fornecedores', 'talhoes'].forEach(k => {
-        const chk = document.getElementById('chk-print-' + k);
-        if (chk) chk.checked = checked;
+      state.printPrefs = getDefaultPrintPrefs(null);
+      if (!checked) {
+        Object.keys(state.printPrefs).forEach(k => { state.printPrefs[k] = false; });
+      }
+      savePrintPrefsSilent();
+      renderPrintConfigTree();
+    }
+
+    function renderPrintConfigTree() {
+      const container = document.getElementById('print-sections-tree');
+      const summaryEl = document.getElementById('print-selection-summary');
+      if (!container) return;
+
+      let totalSelectedItems = 0;
+      let totalSelectedTabs = 0;
+
+      container.innerHTML = PRINT_SECTIONS_CONFIG.map(sec => {
+        const total = sec.items.length;
+        const selectedCount = sec.items.filter(i => Boolean(state.printPrefs?.[i.id])).length;
+        if (selectedCount > 0) {
+          totalSelectedTabs++;
+          totalSelectedItems += selectedCount;
+        }
+        const isExpanded = printExpandedTabs.has(sec.key);
+        const badgeCls = selectedCount > 0
+          ? 'bg-emerald-700 text-white'
+          : 'bg-gray-200 text-gray-600';
+        const headerBg = selectedCount > 0
+          ? 'bg-emerald-50/70 border-emerald-300'
+          : 'bg-gray-50 border-gray-200';
+
+        const subItemsHtml = isExpanded ? `
+          <div class="border-t border-gray-200 bg-white px-3 py-2 space-y-1.5">
+            ${sec.items.map(item => {
+              const checked = Boolean(state.printPrefs?.[item.id]);
+              return `
+                <label class="flex items-start gap-2.5 p-1.5 rounded hover:bg-emerald-50 cursor-pointer text-xs sm:text-[13px]">
+                  <input type="checkbox" class="mt-0.5 w-4 h-4 accent-emerald-700 shrink-0" ${checked ? 'checked' : ''}
+                    onchange="togglePrintSubItem('${item.id}', this.checked)" />
+                  <span class="flex-1 leading-snug text-gray-800">
+                    ${escapeHTML(item.label)}
+                    ${item.isForm ? '<span class="ml-1.5 inline-block px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-800 border border-amber-300">Formulário</span>' : ''}
+                  </span>
+                </label>
+              `;
+            }).join('')}
+          </div>
+        ` : '';
+
+        return `
+          <div class="rounded-lg border overflow-hidden ${headerBg}">
+            <div class="flex items-center justify-between gap-2 px-3 py-2">
+              <div class="flex items-center gap-2.5 flex-1 min-w-0">
+                <input type="checkbox" id="chk-print-${sec.key}"
+                  class="w-4 h-4 accent-emerald-700 shrink-0 cursor-pointer"
+                  ${selectedCount === total ? 'checked' : ''}
+                  onchange="togglePrintSectionAll('${sec.key}')" />
+                <button type="button" onclick="togglePrintTabExpand('${sec.key}')"
+                  class="flex items-center justify-between gap-2 flex-1 text-left font-bold text-gray-900 min-w-0">
+                  <span class="truncate">${escapeHTML(sec.label)}</span>
+                  <span class="flex items-center gap-1.5 shrink-0">
+                    <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${badgeCls}">${selectedCount}/${total}</span>
+                    <span class="text-gray-500 text-xs w-4 text-center">${isExpanded ? '▾' : '▸'}</span>
+                  </span>
+                </button>
+              </div>
+            </div>
+            ${subItemsHtml}
+          </div>
+        `;
+      }).join('');
+
+      // Ajustar estado indeterminado visual nos checkboxes mestres
+      PRINT_SECTIONS_CONFIG.forEach(sec => {
+        const master = document.getElementById('chk-print-' + sec.key);
+        if (!master) return;
+        const selectedCount = sec.items.filter(i => Boolean(state.printPrefs?.[i.id])).length;
+        master.indeterminate = (selectedCount > 0 && selectedCount < sec.items.length);
       });
+
+      if (summaryEl) {
+        if (totalSelectedItems === 0) {
+          summaryEl.className = 'text-xs font-semibold text-red-800 bg-red-50 border border-red-200 rounded-lg px-3 py-2 flex items-center justify-between';
+          summaryEl.innerHTML = '<span>⚠️ Nenhum item selecionado para impressão.</span>';
+        } else {
+          summaryEl.className = 'text-xs font-semibold text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2 flex items-center justify-between';
+          summaryEl.innerHTML = `<span>✅ Pronto para imprimir: <strong>${totalSelectedItems}</strong> ${totalSelectedItems === 1 ? 'item' : 'itens'} em <strong>${totalSelectedTabs}</strong> ${totalSelectedTabs === 1 ? 'aba' : 'abas'}</span>`;
+        }
+      }
     }
 
     const NORMA_MAPA_LABELS = {
@@ -4119,7 +4526,7 @@
             <strong>NF(s):</strong> ${escapeHTML(nfs)} •
             <strong>Ticket(s):</strong> ${escapeHTML(tickets)} •
             <strong>Local/Baia(s):</strong> ${escapeHTML(locais)} •
-            <strong>Envio Lab:</strong> ${r.dataEnvioLab ? formatDateBR(r.dataEnvioLab) : '-'} •
+            <strong>Envio Lab:</strong> ${escapeHTML(formatEnvioLabText(r))} •
             <strong>Laboratório:</strong> ${escapeHTML(r.laudo.lab || '-')}
           </div>
           ${ressalvas ? `<div class="mb-2 p-2 rounded bg-amber-50 border border-amber-300 text-amber-900 text-xs font-semibold">⚠️ Ressalva / Observação: ${escapeHTML(ressalvas)}</div>` : ''}
@@ -4140,48 +4547,92 @@
       const responsavelRecebimentos = document.getElementById('print-cfg-responsavel').value.trim();
       state.configFazenda = { nomeFazenda, proprietario, responsavelRecebimentos };
       document.getElementById('header-farm-name').value = nomeFazenda;
+      ensurePrintPrefs();
       saveState();
 
-      const sections = [
-        { key: 'dashboard', label: 'Visão Geral' },
-        { key: 'atividades', label: 'Atividades & O.S.' },
-        { key: 'balanca', label: 'Balança & Recebimento' },
-        { key: 'qualidade', label: 'Qualidade & Laudos MAPA' },
-        { key: 'estoque', label: 'Estoque & Baias' },
-        { key: 'fornecedores', label: 'Fornecedores & Garantias' },
-        { key: 'talhoes', label: 'Talhões & Manejo' }
-      ];
-      const includeForms = document.getElementById('chk-print-forms').checked;
-      const selected = [];
-      sections.forEach(s => {
-        const el = document.getElementById('view-' + s.key);
-        const chk = document.getElementById('chk-print-' + s.key);
-        if (!el || !chk) return;
-        if (chk.checked) {
-          selected.push(s.label);
-          el.classList.add('print-force-show');
-          if (!includeForms) el.querySelectorAll('form').forEach(f => f.closest('.card')?.classList.add('print-hide-temp'));
-        } else {
-          el.classList.add('print-hide-temp');
+      const selectedSummary = [];
+      const touchedEls = [];
+
+      const markClass = (el, cls) => {
+        if (!el) return;
+        el.classList.add(cls);
+        touchedEls.push({ el, cls });
+      };
+
+      PRINT_SECTIONS_CONFIG.forEach(sec => {
+        const viewEl = document.getElementById('view-' + sec.key);
+        if (!viewEl) return;
+        const chosenItems = sec.items.filter(i => Boolean(state.printPrefs[i.id]));
+        if (!chosenItems.length) {
+          markClass(viewEl, 'print-hide-temp');
+          return;
         }
+
+        const cleanLabel = sec.label.replace(/^[^A-Za-zÀ-ÿ]+\s*/, '');
+        selectedSummary.push(
+          chosenItems.length === sec.items.length
+            ? cleanLabel
+            : `${cleanLabel} (${chosenItems.length}/${sec.items.length})`
+        );
+        markClass(viewEl, 'print-force-show');
+
+        sec.items.forEach(item => {
+          const itemEl = viewEl.querySelector(`[data-print-item="${item.id}"]`);
+          if (!itemEl) return;
+          if (state.printPrefs[item.id]) {
+            const disp = itemEl.getAttribute('data-print-display');
+            if (disp === 'grid') markClass(itemEl, 'print-override-show-grid');
+            else if (disp === 'block') markClass(itemEl, 'print-override-show-block');
+          } else {
+            markClass(itemEl, 'print-hide-temp');
+          }
+        });
       });
 
-      if (!selected.length) { showToast('Selecione ao menos uma seção para imprimir.', 'error'); return; }
+      if (!selectedSummary.length) {
+        touchedEls.forEach(({ el, cls }) => el.classList.remove(cls));
+        showToast('Selecione ao menos um item para imprimir.', 'error');
+        return;
+      }
+
+      // Ajustar wrappers de grade de 2 colunas caso 0 ou apenas 1 bloco fique visível
+      const dashBottom = document.querySelector('[data-print-group="dash_bottom"]');
+      if (dashBottom && !dashBottom.closest('#view-dashboard')?.classList.contains('print-hide-temp')) {
+        const showAlertas = Boolean(state.printPrefs.dash_alertas);
+        const showPrior = Boolean(state.printPrefs.dash_prioridades);
+        const showRec = Boolean(state.printPrefs.dash_recentes);
+        if (!showAlertas && !showPrior && !showRec) {
+          markClass(dashBottom, 'print-hide-temp');
+        } else if ((showAlertas ? 1 : 0) + (showPrior ? 1 : 0) <= 1) {
+          markClass(dashBottom, 'print-single-col');
+        }
+      }
+
+      const estCustos = document.querySelector('[data-print-group="est_custos"]');
+      if (estCustos && !estCustos.closest('#view-estoque')?.classList.contains('print-hide-temp')) {
+        const showTal = Boolean(state.printPrefs.est_custo_talhao);
+        const showLoc = Boolean(state.printPrefs.est_custo_local);
+        if (!showTal && !showLoc) {
+          markClass(estCustos, 'print-hide-temp');
+        } else if ((showTal ? 1 : 0) + (showLoc ? 1 : 0) === 1) {
+          markClass(estCustos, 'print-single-col');
+        }
+      }
+
       document.getElementById('print-farm-name').textContent = nomeFazenda ? `🌱 ${nomeFazenda}` : '🌱 Relatório Agrícola';
       document.getElementById('print-owner-name').textContent = proprietario ? `Proprietário: ${proprietario}` : '';
       document.getElementById('print-responsavel-name').textContent = responsavelRecebimentos ? `Responsável pelos Recebimentos: ${responsavelRecebimentos}` : '';
-      document.getElementById('print-tab-title').textContent = 'Seções: ' + selected.join(' • ');
+      document.getElementById('print-tab-title').textContent = 'Seções: ' + selectedSummary.join(' • ');
       document.getElementById('print-date').textContent = 'Impresso em: ' + new Date().toLocaleString('pt-BR');
       closeModal('print-config-modal');
 
-      renderPrintQualidadePareceres();
+      if (state.printPrefs.qual_pareceres) {
+        renderPrintQualidadePareceres();
+      }
       setTimeout(() => {
         window.print();
         setTimeout(() => {
-          sections.forEach(s => {
-            const el = document.getElementById('view-' + s.key);
-            if (el) { el.classList.remove('print-hide-temp', 'print-force-show'); el.querySelectorAll('.print-hide-temp').forEach(x => x.classList.remove('print-hide-temp')); }
-          });
+          touchedEls.forEach(({ el, cls }) => el.classList.remove(cls));
         }, 300);
       }, 150);
     }
@@ -4235,6 +4686,7 @@
         state = {
           configFazenda: state.configFazenda,
           sunMode: state.sunMode,
+          printPrefs: state.printPrefs || null,
           locaisEstoque: getDefaultData().locaisEstoque,
           fornecedores: [], fichas: [], talhoes: [], recebimentos: [], saidas: [], transferencias: [], atividades: []
         };
