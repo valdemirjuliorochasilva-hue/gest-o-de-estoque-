@@ -2909,7 +2909,7 @@
           .map(it => `<div class="border p-3 rounded-lg"><div class="font-bold mb-1">${it.label}</div><label class="text-xs block">Garantia:</label><input type="number" step="0.01" id="g-${it.k}" value="${g[it.k] ?? 0}" oninput="previewAuditMAPA()" class="w-full border rounded p-1 mb-1" /><label class="text-xs block font-semibold text-emerald-800">Laudo:</label><input type="number" step="0.01" id="l-${it.k}" value="${l[it.k] ?? ''}" oninput="previewAuditMAPA()" class="w-full border rounded p-1" /></div>`).join('') + `</div>`;
       } else if (r.norma === 'IN35_GESSO') {
         html += `<div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">` +
-          [{ k: 'Ca', label: 'Cálcio - Ca (%)' }, { k: 'CaO', label: 'CaO (%)' }, { k: 'S', label: 'Enxofre - S (%)' }, { k: 'Umidade', label: 'Umidade (%)' }]
+          [{ k: 'Ca', label: 'Cálcio - Ca (%)' }, { k: 'CaO', label: 'Óxido de Cálcio - CaO (%)' }, { k: 'S', label: 'Enxofre - S (%)' }, { k: 'Umidade', label: 'Umidade (%)' }]
           .map(it => `<div class="border p-3 rounded-lg"><div class="font-bold mb-1">${it.label}</div><label class="text-xs block">Garantia:</label><input type="number" step="0.01" id="g-${it.k}" value="${g[it.k] ?? 0}" oninput="previewAuditMAPA()" class="w-full border rounded p-1 mb-1" /><label class="text-xs block font-semibold text-emerald-800">Laudo:</label><input type="number" step="0.01" id="l-${it.k}" value="${l[it.k] ?? ''}" oninput="previewAuditMAPA()" class="w-full border rounded p-1" /></div>`).join('') + `</div>`;
       } else {
         html += `<div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">` +
@@ -2990,12 +2990,15 @@
           l[k] = parseFloat(document.getElementById('l-' + k)?.value) || 0;
         });
         const hasCa = document.getElementById('l-Ca')?.value !== '';
+        const hasCaO = document.getElementById('l-CaO')?.value !== '';
         const hasS = document.getElementById('l-S')?.value !== '';
         const hasUm = document.getElementById('l-Umidade')?.value !== '';
         const minCa = Math.max(16, g.Ca - calcToleranciaIN39(g.Ca, 'secundario'));
+        const minCaO = Math.max(22.4, g.CaO - calcToleranciaIN39(g.CaO, 'secundario'));
         const minS = Math.max(13, g.S - calcToleranciaIN39(g.S, 'secundario'));
         const limUm = g.Umidade > 0 ? g.Umidade : 15;
         conformidades.push({ param: 'Cálcio (Ca)', grupo: 'Condic.', minLegal: '≥ 16%', garantia: g.Ca + '%', legal: `≥ ${minCa.toFixed(2)}%`, real: hasCa ? l.Ca + '%' : 'Pendente', dif: hasCa ? (l.Ca - g.Ca).toFixed(2) + '%' : '-', ok: hasCa ? l.Ca >= minCa : null });
+        conformidades.push({ param: 'Óxido de Cálcio (CaO)', grupo: 'Condic.', minLegal: '≥ 22,4%', garantia: g.CaO + '%', legal: `≥ ${minCaO.toFixed(2)}%`, real: hasCaO ? l.CaO + '%' : 'Pendente', dif: hasCaO ? (l.CaO - g.CaO).toFixed(2) + '%' : '-', ok: hasCaO ? l.CaO >= minCaO : null });
         conformidades.push({ param: 'Enxofre (S)', grupo: 'Condic.', minLegal: '≥ 13%', garantia: g.S + '%', legal: `≥ ${minS.toFixed(2)}%`, real: hasS ? l.S + '%' : 'Pendente', dif: hasS ? (l.S - g.S).toFixed(2) + '%' : '-', ok: hasS ? l.S >= minS : null });
         conformidades.push({ param: 'Umidade', grupo: 'Físico', minLegal: '≤ 15%', garantia: g.Umidade + '%', legal: `≤ ${limUm.toFixed(1)}%`, real: hasUm ? l.Umidade + '%' : 'Pendente', dif: hasUm ? (l.Umidade - limUm).toFixed(2) + '%' : '-', ok: hasUm ? l.Umidade <= limUm : null });
         if (hasUm && l.Umidade > limUm) glosaFinanceira += r.valorNF * ((l.Umidade - limUm) / 100);
@@ -4457,7 +4460,7 @@
     const NORMA_MAPA_MINIMOS = {
       IN39: 'Tolerâncias: Macros 1º (até 10%, máx. 1,5 p.p.) • Macros 2º (≤5%: 20% | >5%: 15%, máx. 1,0 p.p.) • Micros (≤0,1%: 30% | ≤0,5%: 25% | ≤1,0%: 20% | >1,0%: 15%, máx. 0,5 p.p.)',
       IN35_CALC: 'Mínimos Legais: PRNT ≥ 45% • CaO + MgO ≥ 38% • Granulometria: ABNT 10 ≥ 95% • ABNT 20 ≥ 70% • ABNT 50 ≥ 50%',
-      IN35_GESSO: 'Mínimos Legais: Ca ≥ 16% • S ≥ 13% • Umidade ≤ 15%',
+      IN35_GESSO: 'Mínimos Legais: Ca ≥ 16% • CaO ≥ 22,4% • S ≥ 13% • Umidade ≤ 15%',
       IN61: 'Mínimos Legais: COT ≥ 15% • Relação C/N ≤ 20:1 • pH ≥ 6,0 • Umidade ≤ 50%',
       OUTRO: 'Sem mínimos legais pré-definidos'
     };
