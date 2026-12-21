@@ -1855,6 +1855,123 @@
       };
     }
 
+    function isFilledNumeric(val) {
+      if (val === null || val === undefined) return false;
+      const s = String(val).trim().replace(',', '.');
+      return s !== '' && !isNaN(Number(s)) && isFinite(Number(s));
+    }
+
+    function parseOptionalNum(val) {
+      if (!isFilledNumeric(val)) return null;
+      return parseFloat(String(val).trim().replace(',', '.'));
+    }
+
+    function hasStandaloneParam(conformidades, regex) {
+      return conformidades.some(c => regex.test(String(c?.param || '')));
+    }
+
+    function ensureConformidadesComplete(r) {
+      if (!r || !r.laudo || typeof r.laudo !== 'object') return [];
+      const list = Array.isArray(r.laudo.conformidades) ? r.laudo.conformidades.map(item => ({ ...item })) : [];
+      const g = r.garantias || {};
+      const l = r.laudo.valores || {};
+
+      if (r.norma === 'IN35_GESSO') {
+        if (!hasStandaloneParam(list, /óxido de cálcio|\(CaO\)|^\s*CaO\s*$/i)) {
+          const hasGarCaO = isFilledNumeric(g.CaO);
+          const gCaO = hasGarCaO ? parseOptionalNum(g.CaO) : 0;
+          const hasLabCaO = isFilledNumeric(l.CaO);
+          const lCaO = hasLabCaO ? parseOptionalNum(l.CaO) : null;
+          const minCaO = Math.max(22.4, gCaO - calcToleranciaIN39(gCaO, 'secundario'));
+          const rowCaO = {
+            param: 'Óxido de Cálcio (CaO)',
+            grupo: 'Condic.',
+            minLegal: '≥ 22,4%',
+            garantia: hasGarCaO ? `${gCaO}%` : 'Não informada',
+            legal: `≥ ${minCaO.toFixed(2)}%`,
+            real: hasLabCaO ? `${lCaO}%` : 'Pendente',
+            dif: (hasLabCaO && hasGarCaO) ? `${(lCaO - gCaO >= 0 ? '+' : '')}${(lCaO - gCaO).toFixed(2)}%` : '-',
+            ok: hasLabCaO ? lCaO >= minCaO : null
+          };
+          const idxCa = list.findIndex(c => /cálcio\s*\(Ca\)|^\s*Ca\s*$/i.test(String(c?.param || '')));
+          if (idxCa >= 0) list.splice(idxCa + 1, 0, rowCaO);
+          else list.unshift(rowCaO);
+        }
+      } else if (r.norma === 'IN35_CALC') {
+        const hasCaORow = hasStandaloneParam(list, /óxido de cálcio|\(CaO\)|^\s*CaO\s*$/i);
+        const hasMgORow = hasStandaloneParam(list, /óxido de magnésio|\(MgO\)|^\s*MgO\s*$/i);
+        if (!hasCaORow || !hasMgORow) {
+          const rowsToInsert = [];
+          if (!hasCaORow) {
+            const hasGarCaO = isFilledNumeric(g.CaO);
+            const gCaO = hasGarCaO ? parseOptionalNum(g.CaO) : 0;
+            const hasLabCaO = isFilledNumeric(l.CaO);
+            const lCaO = hasLabCaO ? parseOptionalNum(l.CaO) : null;
+            rowsToInsert.push({
+              param: 'Óxido de Cálcio (CaO)',
+              grupo: 'Corretivo',
+              minLegal: 'Soma ≥ 38%',
+              garantia: hasGarCaO ? `${gCaO.toFixed(1)}%` : 'Não informada',
+              legal: 'Compõe CaO+MgO',
+              real: hasLabCaO ? `${lCaO.toFixed(1)}%` : 'Pendente',
+              dif: (hasLabCaO && hasGarCaO) ? `${(lCaO - gCaO >= 0 ? '+' : '')}${(lCaO - gCaO).toFixed(1)}%` : '-',
+              ok: hasLabCaO ? 'info' : null
+            });
+          }
+          if (!hasMgORow) {
+            const hasGarMgO = isFilledNumeric(g.MgO);
+            const gMgO = hasGarMgO ? parseOptionalNum(g.MgO) : 0;
+            const hasLabMgO = isFilledNumeric(l.MgO);
+            const lMgO = hasLabMgO ? parseOptionalNum(l.MgO) : null;
+            rowsToInsert.push({
+              param: 'Óxido de Magnésio (MgO)',
+              grupo: 'Corretivo',
+              minLegal: 'Soma ≥ 38%',
+              garantia: hasGarMgO ? `${gMgO.toFixed(1)}%` : 'Não informada',
+              legal: 'Compõe CaO+MgO',
+              real: hasLabMgO ? `${lMgO.toFixed(1)}%` : 'Pendente',
+              dif: (hasLabMgO && hasGarMgO) ? `${(lMgO - gMgO >= 0 ? '+' : '')}${(lMgO - gMgO).toFixed(1)}%` : '-',
+              ok: hasLabMgO ? 'info' : null
+            });
+          }
+          const idxSum = list.findIndex(c => /CaO\s*\+\s*MgO/i.test(String(c?.param || '')));
+          if (idxSum >= 0) list.splice(idxSum, 0, ...rowsToInsert);
+          else {
+            const idxPRNT = list.findIndex(c => /PRNT/i.test(String(c?.param || '')));
+            if (idxPRNT >= 0) list.splice(idxPRNT + 1, 0, ...rowsToInsert);
+            else list.unshift(...rowsToInsert);
+          }
+        }
+      }
+      return list;
+    }
+
+    function normalizeRecebimento(r) {
+      if (!r || typeof r !== 'object') return r;
+      if (r.laudo && typeof r.laudo === 'object') {
+        const conformidades = ensureConformidadesComplete(r);
+        return { ...r, laudo: { ...r.laudo, conformidades } };
+      }
+      return r;
+    }
+
+    function fillGessoCaOFromCa(target) {
+      const srcId = target === 'garantia' ? 'g-Ca' : 'l-Ca';
+      const dstId = target === 'garantia' ? 'g-CaO' : 'l-CaO';
+      const srcVal = parseOptionalNum(document.getElementById(srcId)?.value);
+      if (srcVal === null || srcVal <= 0) {
+        showToast(`Informe primeiro o teor de Cálcio (Ca) em ${target === 'garantia' ? 'Garantia' : 'Laudo'}.`, 'error');
+        return;
+      }
+      const cao = Math.round(srcVal * 1.4 * 100) / 100;
+      const dstEl = document.getElementById(dstId);
+      if (dstEl) {
+        dstEl.value = cao;
+        previewAuditMAPA();
+        showToast(`CaO estimado preenchido: ${cao.toFixed(2)}% (Ca × 1,40). Confirme com o rótulo/laudo.`);
+      }
+    }
+
     function normalizeState(raw) {
       const s = raw && typeof raw === 'object' ? raw : {};
       const defaults = getDefaultData();
@@ -1875,7 +1992,7 @@
         fornecedores: Array.isArray(s.fornecedores) ? s.fornecedores : [],
         fichas: Array.isArray(s.fichas) ? s.fichas : [],
         talhoes: rawTalhoes.map(normalizeTalhao),
-        recebimentos: Array.isArray(s.recebimentos) ? s.recebimentos : [],
+        recebimentos: (Array.isArray(s.recebimentos) ? s.recebimentos : []).map(normalizeRecebimento),
         saidas: Array.isArray(s.saidas) ? s.saidas : [],
         transferencias: Array.isArray(s.transferencias) ? s.transferencias : [],
         atividades: rawAtividades
@@ -2904,13 +3021,36 @@
           + renderNutrientSection('2. Macronutrientes Secundários (Ca • Mg • S)', 'bg-teal-100 text-teal-900', MACRO_SECUNDARIOS, g, l)
           + renderNutrientSection('3. Micronutrientes (B • Cu • Fe • Mn • Mo • Zn • Ni • Co • Cl • Si)', 'bg-indigo-100 text-indigo-900', MICRONUTRIENTES, g, l);
       } else if (r.norma === 'IN35_CALC') {
+        const savedConfCalc = r.laudo?.conformidades || [];
+        const isPendingKeyCalc = (k) => {
+          const rx = k === 'CaO' ? /óxido de cálcio|\(CaO\)/i : (k === 'MgO' ? /óxido de magnésio|\(MgO\)/i : new RegExp(k, 'i'));
+          const found = savedConfCalc.find(c => rx.test(String(c?.param || '')));
+          return Boolean(found && found.ok === null && found.real === 'Pendente');
+        };
         html += `<div class="grid grid-cols-2 md:grid-cols-3 gap-3 text-sm">` +
-          [{ k: 'PRNT', label: 'PRNT (%)' }, { k: 'CaO', label: 'CaO (%)' }, { k: 'MgO', label: 'MgO (%)' }, { k: 'P10', label: 'ABNT 10 (%)' }, { k: 'P20', label: 'ABNT 20 (%)' }, { k: 'P50', label: 'ABNT 50 (%)' }]
-          .map(it => `<div class="border p-3 rounded-lg"><div class="font-bold mb-1">${it.label}</div><label class="text-xs block">Garantia:</label><input type="number" step="0.01" id="g-${it.k}" value="${g[it.k] ?? 0}" oninput="previewAuditMAPA()" class="w-full border rounded p-1 mb-1" /><label class="text-xs block font-semibold text-emerald-800">Laudo:</label><input type="number" step="0.01" id="l-${it.k}" value="${l[it.k] ?? ''}" oninput="previewAuditMAPA()" class="w-full border rounded p-1" /></div>`).join('') + `</div>`;
+          [{ k: 'PRNT', label: 'PRNT (%)' }, { k: 'CaO', label: 'Óxido de Cálcio - CaO (%)' }, { k: 'MgO', label: 'Óxido de Magnésio - MgO (%)' }, { k: 'P10', label: 'ABNT 10 (%)' }, { k: 'P20', label: 'ABNT 20 (%)' }, { k: 'P50', label: 'ABNT 50 (%)' }]
+          .map(it => {
+            const valL = (l[it.k] === null || l[it.k] === undefined || isPendingKeyCalc(it.k)) ? '' : l[it.k];
+            return `<div class="border p-3 rounded-lg"><div class="font-bold mb-1">${it.label}</div><label class="text-xs block">Garantia:</label><input type="number" step="0.01" id="g-${it.k}" value="${g[it.k] ?? 0}" oninput="previewAuditMAPA()" class="w-full border rounded p-1 mb-1" /><label class="text-xs block font-semibold text-emerald-800">Laudo:</label><input type="number" step="0.01" id="l-${it.k}" value="${valL}" oninput="previewAuditMAPA()" class="w-full border rounded p-1" /></div>`;
+          }).join('') + `</div>`;
       } else if (r.norma === 'IN35_GESSO') {
+        const savedConfGesso = r.laudo?.conformidades || [];
+        const isPendingKeyGesso = (k) => {
+          const rx = k === 'CaO' ? /óxido de cálcio|\(CaO\)/i : (k === 'Ca' ? /cálcio\s*\(Ca\)/i : (k === 'S' ? /enxofre|\(S\)/i : /umidade/i));
+          const found = savedConfGesso.find(c => rx.test(String(c?.param || '')));
+          return Boolean(found && found.ok === null && found.real === 'Pendente');
+        };
         html += `<div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">` +
           [{ k: 'Ca', label: 'Cálcio - Ca (%)' }, { k: 'CaO', label: 'Óxido de Cálcio - CaO (%)' }, { k: 'S', label: 'Enxofre - S (%)' }, { k: 'Umidade', label: 'Umidade (%)' }]
-          .map(it => `<div class="border p-3 rounded-lg"><div class="font-bold mb-1">${it.label}</div><label class="text-xs block">Garantia:</label><input type="number" step="0.01" id="g-${it.k}" value="${g[it.k] ?? 0}" oninput="previewAuditMAPA()" class="w-full border rounded p-1 mb-1" /><label class="text-xs block font-semibold text-emerald-800">Laudo:</label><input type="number" step="0.01" id="l-${it.k}" value="${l[it.k] ?? ''}" oninput="previewAuditMAPA()" class="w-full border rounded p-1" /></div>`).join('') + `</div>`;
+          .map(it => {
+            const valL = (l[it.k] === null || l[it.k] === undefined || isPendingKeyGesso(it.k)) ? '' : l[it.k];
+            return `<div class="border p-3 rounded-lg"><div class="font-bold mb-1">${it.label}</div><label class="text-xs block">Garantia:</label><input type="number" step="0.01" id="g-${it.k}" value="${g[it.k] ?? 0}" oninput="previewAuditMAPA()" class="w-full border rounded p-1 mb-1" /><label class="text-xs block font-semibold text-emerald-800">Laudo:</label><input type="number" step="0.01" id="l-${it.k}" value="${valL}" oninput="previewAuditMAPA()" class="w-full border rounded p-1" /></div>`;
+          }).join('') + `</div>
+        <div class="flex flex-wrap items-center gap-2 text-xs bg-slate-50 border rounded-lg p-2.5">
+          <span class="opacity-80">Conversão opcional (CaO ≈ Ca × 1,40):</span>
+          <button type="button" onclick="fillGessoCaOFromCa('garantia')" class="px-2.5 py-1 rounded border bg-white hover:bg-emerald-50 text-emerald-900 font-semibold">↳ Preencher Garantia CaO</button>
+          <button type="button" onclick="fillGessoCaOFromCa('laudo')" class="px-2.5 py-1 rounded border bg-white hover:bg-emerald-50 text-emerald-900 font-semibold">↳ Preencher Laudo CaO</button>
+        </div>`;
       } else {
         html += `<div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">` +
           [{ k: 'COT', label: 'COT (%)' }, { k: 'CN', label: 'Relação C/N' }, { k: 'pH', label: 'pH' }, { k: 'Umidade', label: 'Umidade (%)' }]
@@ -2933,6 +3073,20 @@
 
       container.innerHTML = html;
       previewAuditMAPA();
+      if (r.laudo) {
+        const savedConf = ensureConformidadesComplete(r);
+        const savedAval = savedConf.filter(c => c.ok === true || c.ok === false);
+        const savedRepr = savedAval.filter(c => c.ok === false);
+        const badgeColor = r.statusQualidade === 'Liberado'
+          ? 'bg-emerald-700'
+          : (r.statusQualidade === 'Liberado com Ressalvas' ? 'bg-amber-600' : 'bg-red-700');
+        const badge = `<span class="px-2.5 py-1 rounded ${badgeColor} text-white text-xs font-bold">${escapeHTML(r.statusQualidade)}</span>`;
+        resultBox.innerHTML = renderComplianceTableHtml(
+          { conformidades: savedConf, glosaFinanceira: r.laudo.glosaFinanceira || 0, avaliados: savedAval, reprovados: savedRepr },
+          `📋 Parecer Registrado — Lote ${escapeHTML(r.lote)}`,
+          badge
+        );
+      }
     }
 
     function evaluateMAPACompliance(r) {
@@ -2970,38 +3124,43 @@
         auditGroup(MICRONUTRIENTES, 'micro');
         if (somaGar > 0 && hasMacro1 && somaLaudo < somaGar) glosaFinanceira = r.valorNF * ((somaGar - somaLaudo) / somaGar);
       } else if (r.norma === 'IN35_CALC') {
-        let anyL = false;
+        const has = {};
         ['PRNT', 'CaO', 'MgO', 'P10', 'P20', 'P50'].forEach(k => {
           g[k] = parseFloat(document.getElementById('g-' + k)?.value) || 0;
           const raw = document.getElementById('l-' + k)?.value;
-          if (raw !== '' && raw !== undefined) anyL = true;
-          l[k] = parseFloat(raw) || 0;
+          has[k] = isFilledNumeric(raw);
+          l[k] = has[k] ? parseOptionalNum(raw) : null;
         });
         const minPRNT = Math.max(45, g.PRNT * 0.95);
-        conformidades.push({ param: 'PRNT (%)', grupo: 'Corretivo', minLegal: '≥ 45%', garantia: g.PRNT + '%', legal: `≥ ${minPRNT.toFixed(1)}%`, real: anyL ? l.PRNT + '%' : 'Pendente', dif: anyL ? (l.PRNT - g.PRNT).toFixed(1) + '%' : '-', ok: anyL ? l.PRNT >= minPRNT : null });
-        conformidades.push({ param: 'CaO + MgO', grupo: 'Corretivo', minLegal: '≥ 38%', garantia: (g.CaO + g.MgO).toFixed(1) + '%', legal: '≥ 38,0%', real: anyL ? (l.CaO + l.MgO).toFixed(1) + '%' : 'Pendente', dif: anyL ? ((l.CaO + l.MgO) - (g.CaO + g.MgO)).toFixed(1) + '%' : '-', ok: anyL ? (l.CaO + l.MgO) >= 38 : null });
-        conformidades.push({ param: 'ABNT 10', grupo: 'Granul.', minLegal: '≥ 95%', garantia: g.P10 + '%', legal: '≥ 95%', real: anyL ? l.P10 + '%' : 'Pendente', dif: '-', ok: anyL ? l.P10 >= 95 : null });
-        conformidades.push({ param: 'ABNT 20', grupo: 'Granul.', minLegal: '≥ 70%', garantia: g.P20 + '%', legal: '≥ 70%', real: anyL ? l.P20 + '%' : 'Pendente', dif: '-', ok: anyL ? l.P20 >= 70 : null });
-        conformidades.push({ param: 'ABNT 50', grupo: 'Granul.', minLegal: '≥ 50%', garantia: g.P50 + '%', legal: '≥ 50%', real: anyL ? l.P50 + '%' : 'Pendente', dif: '-', ok: anyL ? l.P50 >= 50 : null });
-        if (anyL && g.PRNT > 0 && l.PRNT < g.PRNT) glosaFinanceira = r.valorNF * ((g.PRNT - l.PRNT) / g.PRNT);
+        const bothSum = has.CaO && has.MgO;
+        const anySum = has.CaO || has.MgO;
+        const sumG = g.CaO + g.MgO;
+        const sumL = (l.CaO || 0) + (l.MgO || 0);
+        conformidades.push({ param: 'PRNT (%)', grupo: 'Corretivo', minLegal: '≥ 45%', garantia: g.PRNT + '%', legal: `≥ ${minPRNT.toFixed(1)}%`, real: has.PRNT ? l.PRNT + '%' : 'Pendente', dif: has.PRNT ? `${(l.PRNT - g.PRNT >= 0 ? '+' : '')}${(l.PRNT - g.PRNT).toFixed(1)}%` : '-', ok: has.PRNT ? l.PRNT >= minPRNT : null });
+        conformidades.push({ param: 'Óxido de Cálcio (CaO)', grupo: 'Corretivo', minLegal: 'Soma ≥ 38%', garantia: g.CaO.toFixed(1) + '%', legal: 'Compõe CaO+MgO', real: has.CaO ? l.CaO.toFixed(1) + '%' : 'Pendente', dif: has.CaO ? `${(l.CaO - g.CaO >= 0 ? '+' : '')}${(l.CaO - g.CaO).toFixed(1)}%` : '-', ok: has.CaO ? 'info' : null });
+        conformidades.push({ param: 'Óxido de Magnésio (MgO)', grupo: 'Corretivo', minLegal: 'Soma ≥ 38%', garantia: g.MgO.toFixed(1) + '%', legal: 'Compõe CaO+MgO', real: has.MgO ? l.MgO.toFixed(1) + '%' : 'Pendente', dif: has.MgO ? `${(l.MgO - g.MgO >= 0 ? '+' : '')}${(l.MgO - g.MgO).toFixed(1)}%` : '-', ok: has.MgO ? 'info' : null });
+        conformidades.push({ param: 'CaO + MgO', grupo: 'Corretivo', minLegal: '≥ 38%', garantia: sumG.toFixed(1) + '%', legal: '≥ 38,0%', real: bothSum ? sumL.toFixed(1) + '%' : (anySum ? 'Incompleto' : 'Pendente'), dif: bothSum ? `${(sumL - sumG >= 0 ? '+' : '')}${(sumL - sumG).toFixed(1)}%` : '-', ok: bothSum ? sumL >= 38 : null });
+        conformidades.push({ param: 'ABNT 10', grupo: 'Granul.', minLegal: '≥ 95%', garantia: g.P10 + '%', legal: '≥ 95%', real: has.P10 ? l.P10 + '%' : 'Pendente', dif: has.P10 ? `${(l.P10 - g.P10 >= 0 ? '+' : '')}${(l.P10 - g.P10).toFixed(1)}%` : '-', ok: has.P10 ? l.P10 >= 95 : null });
+        conformidades.push({ param: 'ABNT 20', grupo: 'Granul.', minLegal: '≥ 70%', garantia: g.P20 + '%', legal: '≥ 70%', real: has.P20 ? l.P20 + '%' : 'Pendente', dif: has.P20 ? `${(l.P20 - g.P20 >= 0 ? '+' : '')}${(l.P20 - g.P20).toFixed(1)}%` : '-', ok: has.P20 ? l.P20 >= 70 : null });
+        conformidades.push({ param: 'ABNT 50', grupo: 'Granul.', minLegal: '≥ 50%', garantia: g.P50 + '%', legal: '≥ 50%', real: has.P50 ? l.P50 + '%' : 'Pendente', dif: has.P50 ? `${(l.P50 - g.P50 >= 0 ? '+' : '')}${(l.P50 - g.P50).toFixed(1)}%` : '-', ok: has.P50 ? l.P50 >= 50 : null });
+        if (has.PRNT && g.PRNT > 0 && l.PRNT < g.PRNT) glosaFinanceira = r.valorNF * ((g.PRNT - l.PRNT) / g.PRNT);
       } else if (r.norma === 'IN35_GESSO') {
+        const has = {};
         ['Ca', 'CaO', 'S', 'Umidade'].forEach(k => {
           g[k] = parseFloat(document.getElementById('g-' + k)?.value) || 0;
-          l[k] = parseFloat(document.getElementById('l-' + k)?.value) || 0;
+          const raw = document.getElementById('l-' + k)?.value;
+          has[k] = isFilledNumeric(raw);
+          l[k] = has[k] ? parseOptionalNum(raw) : null;
         });
-        const hasCa = document.getElementById('l-Ca')?.value !== '';
-        const hasCaO = document.getElementById('l-CaO')?.value !== '';
-        const hasS = document.getElementById('l-S')?.value !== '';
-        const hasUm = document.getElementById('l-Umidade')?.value !== '';
         const minCa = Math.max(16, g.Ca - calcToleranciaIN39(g.Ca, 'secundario'));
         const minCaO = Math.max(22.4, g.CaO - calcToleranciaIN39(g.CaO, 'secundario'));
         const minS = Math.max(13, g.S - calcToleranciaIN39(g.S, 'secundario'));
         const limUm = g.Umidade > 0 ? g.Umidade : 15;
-        conformidades.push({ param: 'Cálcio (Ca)', grupo: 'Condic.', minLegal: '≥ 16%', garantia: g.Ca + '%', legal: `≥ ${minCa.toFixed(2)}%`, real: hasCa ? l.Ca + '%' : 'Pendente', dif: hasCa ? (l.Ca - g.Ca).toFixed(2) + '%' : '-', ok: hasCa ? l.Ca >= minCa : null });
-        conformidades.push({ param: 'Óxido de Cálcio (CaO)', grupo: 'Condic.', minLegal: '≥ 22,4%', garantia: g.CaO + '%', legal: `≥ ${minCaO.toFixed(2)}%`, real: hasCaO ? l.CaO + '%' : 'Pendente', dif: hasCaO ? (l.CaO - g.CaO).toFixed(2) + '%' : '-', ok: hasCaO ? l.CaO >= minCaO : null });
-        conformidades.push({ param: 'Enxofre (S)', grupo: 'Condic.', minLegal: '≥ 13%', garantia: g.S + '%', legal: `≥ ${minS.toFixed(2)}%`, real: hasS ? l.S + '%' : 'Pendente', dif: hasS ? (l.S - g.S).toFixed(2) + '%' : '-', ok: hasS ? l.S >= minS : null });
-        conformidades.push({ param: 'Umidade', grupo: 'Físico', minLegal: '≤ 15%', garantia: g.Umidade + '%', legal: `≤ ${limUm.toFixed(1)}%`, real: hasUm ? l.Umidade + '%' : 'Pendente', dif: hasUm ? (l.Umidade - limUm).toFixed(2) + '%' : '-', ok: hasUm ? l.Umidade <= limUm : null });
-        if (hasUm && l.Umidade > limUm) glosaFinanceira += r.valorNF * ((l.Umidade - limUm) / 100);
+        conformidades.push({ param: 'Cálcio (Ca)', grupo: 'Condic.', minLegal: '≥ 16%', garantia: g.Ca + '%', legal: `≥ ${minCa.toFixed(2)}%`, real: has.Ca ? l.Ca + '%' : 'Pendente', dif: has.Ca ? `${(l.Ca - g.Ca >= 0 ? '+' : '')}${(l.Ca - g.Ca).toFixed(2)}%` : '-', ok: has.Ca ? l.Ca >= minCa : null });
+        conformidades.push({ param: 'Óxido de Cálcio (CaO)', grupo: 'Condic.', minLegal: '≥ 22,4%', garantia: g.CaO + '%', legal: `≥ ${minCaO.toFixed(2)}%`, real: has.CaO ? l.CaO + '%' : 'Pendente', dif: has.CaO ? `${(l.CaO - g.CaO >= 0 ? '+' : '')}${(l.CaO - g.CaO).toFixed(2)}%` : '-', ok: has.CaO ? l.CaO >= minCaO : null });
+        conformidades.push({ param: 'Enxofre (S)', grupo: 'Condic.', minLegal: '≥ 13%', garantia: g.S + '%', legal: `≥ ${minS.toFixed(2)}%`, real: has.S ? l.S + '%' : 'Pendente', dif: has.S ? `${(l.S - g.S >= 0 ? '+' : '')}${(l.S - g.S).toFixed(2)}%` : '-', ok: has.S ? l.S >= minS : null });
+        conformidades.push({ param: 'Umidade', grupo: 'Físico', minLegal: '≤ 15%', garantia: g.Umidade + '%', legal: `≤ ${limUm.toFixed(1)}%`, real: has.Umidade ? l.Umidade + '%' : 'Pendente', dif: has.Umidade ? `${(l.Umidade - limUm >= 0 ? '+' : '')}${(l.Umidade - limUm).toFixed(2)}%` : '-', ok: has.Umidade ? l.Umidade <= limUm : null });
+        if (has.Umidade && l.Umidade > limUm) glosaFinanceira += r.valorNF * ((l.Umidade - limUm) / 100);
       } else {
         let anyL = false;
         ['COT', 'CN', 'pH', 'Umidade'].forEach(k => {
@@ -3016,7 +3175,7 @@
         conformidades.push({ param: 'Umidade', grupo: 'IN 61', minLegal: '≤ 50%', garantia: g.Umidade + '%', legal: '≤ 50%', real: anyL ? l.Umidade + '%' : 'Pendente', dif: '-', ok: anyL ? l.Umidade <= 50 : null });
       }
 
-      const avaliados = conformidades.filter(c => c.ok !== null);
+      const avaliados = conformidades.filter(c => c.ok === true || c.ok === false);
       const reprovados = avaliados.filter(c => c.ok === false);
       return { g, l, conformidades, glosaFinanceira, avaliados, reprovados };
     }
@@ -3033,7 +3192,7 @@
           <table class="w-full text-xs text-left border-collapse bg-white">
             <thead><tr class="border-b bg-emerald-900/10"><th class="p-2">Grupo</th><th class="p-2">Parâmetro</th><th class="p-2">Mín. Legal</th><th class="p-2">Garantia</th><th class="p-2">Mín. Aceito</th><th class="p-2">Laudo</th><th class="p-2">Desvio</th><th class="p-2">Parecer</th></tr></thead>
             <tbody>
-              ${conformidades.map(c => `<tr class="border-b ${c.ok === false ? 'bg-red-50' : ''}"><td class="p-2">${c.grupo}</td><td class="p-2 font-semibold">${c.param}</td><td class="p-2">${c.minLegal}</td><td class="p-2">${c.garantia}</td><td class="p-2 text-blue-900 font-medium">${c.legal}</td><td class="p-2 font-bold">${c.real}</td><td class="p-2">${c.dif}</td><td class="p-2">${c.ok === true ? '✅ OK' : (c.ok === false ? '❌ FORA' : '⏳ Aguardando resultado laboratório')}</td></tr>`).join('')}
+              ${conformidades.map(c => `<tr class="border-b ${c.ok === false ? 'bg-red-50' : (c.ok === 'info' ? 'bg-slate-50/70' : '')}"><td class="p-2">${c.grupo}</td><td class="p-2 font-semibold">${c.param}</td><td class="p-2">${c.minLegal}</td><td class="p-2">${c.garantia}</td><td class="p-2 text-blue-900 font-medium">${c.legal}</td><td class="p-2 font-bold">${c.real}</td><td class="p-2">${c.dif}</td><td class="p-2">${c.ok === true ? '✅ OK' : (c.ok === false ? '❌ FORA' : (c.ok === 'info' ? 'ℹ️ Informativo' : '⏳ Aguardando resultado laboratório'))}</td></tr>`).join('')}
             </tbody>
           </table>
           ${avaliados.length ? `<div class="mt-2 text-xs font-semibold">Auditados: ${avaliados.length} • Reprovados: ${reprovados.length}</div>` : ''}
@@ -3099,7 +3258,7 @@
         ? 'bg-emerald-700'
         : (finalStatus === 'Liberado com Ressalvas' ? 'bg-amber-600' : 'bg-red-700');
       const badge = `<span class="px-2.5 py-1 rounded ${badgeColor} text-white text-xs font-bold">${finalStatus}</span>`;
-      document.getElementById('qual-audit-result').innerHTML = renderComplianceTableHtml(evalRes, `📋 Parecer Registrado — Lote ${r.lote}`, badge);
+      document.getElementById('qual-audit-result').innerHTML = renderComplianceTableHtml(evalRes, `📋 Parecer Registrado — Lote ${escapeHTML(r.lote)}`, badge);
       showToast(`Lote ${r.lote} auditado como "${finalStatus}"!`);
     }
 
@@ -3292,7 +3451,7 @@
       const box = document.getElementById('ficha-garantias-inputs');
       if (norma === 'IN39') box.innerHTML = renderMacroMicroFichaHtml();
       else if (norma === 'IN35_CALC') box.innerHTML = `<div class="grid grid-cols-3 gap-2">` + ['PRNT', 'CaO', 'MgO', 'P10', 'P20', 'P50'].map(f => `<div><label class="text-xs font-semibold">${f} (%)</label><input type="number" step="0.01" id="fg-${f}" value="0" class="w-full border rounded p-1.5 text-xs" /></div>`).join('') + `</div>`;
-      else if (norma === 'IN35_GESSO') box.innerHTML = `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">` + ['Ca', 'CaO', 'S', 'Umidade'].map(f => `<div><label class="text-xs font-semibold">${f} (%)</label><input type="number" step="0.01" id="fg-${f}" value="0" class="w-full border rounded p-1.5 text-xs" /></div>`).join('') + `</div>`;
+      else if (norma === 'IN35_GESSO') box.innerHTML = `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">` + ['Ca', 'CaO', 'S', 'Umidade'].map(f => `<div><label class="text-xs font-semibold">${f} (%)</label><input type="number" step="0.01" id="fg-${f}" value="0" class="w-full border rounded p-1.5 text-xs" /></div>`).join('') + `</div><p class="text-[11px] opacity-75 mt-1">Equivalência estequiométrica: CaO ≈ Ca × 1,40 (mín. legal MAPA: Ca ≥ 16% / CaO ≥ 22,4%).</p>`;
       else box.innerHTML = `<div class="grid grid-cols-4 gap-2 mb-2">` + ['COT', 'CN', 'pH', 'Umidade'].map(f => `<div><label class="text-xs font-semibold">${f}</label><input type="number" step="0.01" id="fg-${f}" value="0" class="w-full border rounded p-1.5 text-xs" /></div>`).join('') + `</div>` + renderMacroMicroFichaHtml();
     }
 
@@ -3948,11 +4107,11 @@
           <div class="flex gap-1 no-print"><button type="button" onclick="editLocalEstoque('${loc.id}')" class="px-2 py-1 bg-amber-500 text-white rounded text-xs font-bold">✏️</button><button type="button" onclick="deleteLocalEstoque('${loc.id}')" class="px-2 py-1 bg-red-600 text-white rounded text-xs font-bold">🗑️</button></div>
         </div>`).join('');
 
-      // RNC List (unificado por lote)
+      // RNC List (unificado por fornecedor + produto + norma + lote)
       const auditados = state.recebimentos.filter(r => r.laudo);
       const rncPorLote = {};
       auditados.forEach(r => {
-        const key = (r.lote || 'SEM-LOTE').trim().toUpperCase();
+        const key = getLoteAuditGroupKey(r);
         if (!rncPorLote[key]) rncPorLote[key] = [];
         rncPorLote[key].push(r);
       });
@@ -3962,11 +4121,13 @@
       const qNorma = document.getElementById('filter-qual-norma')?.value || 'ALL';
       const rncGrupos = rncGruposAll.filter(grupo => {
         const r = grupo[0];
-        if (qStatus !== 'ALL' && r.statusQualidade !== qStatus) return false;
+        if (qStatus !== 'ALL' && !grupo.some(x => x.statusQualidade === qStatus)) return false;
         if (qNorma !== 'ALL' && r.norma !== qNorma) return false;
         if (qSearch) {
+          const fornNome = state.fornecedores.find(f => f.id === r.fornecedorId)?.nome || '';
+          const labs = grupo.map(x => x.laudo?.lab || '').join(' ');
           const ressalvas = grupo.map(x => x.laudo?.ressalva || '').join(' ');
-          const blob = `${r.produto} ${r.lote} ${r.laudo?.lab || ''} ${ressalvas}`.toLowerCase();
+          const blob = `${r.produto} ${r.lote} ${fornNome} ${labs} ${ressalvas}`.toLowerCase();
           if (!blob.includes(qSearch)) return false;
         }
         return true;
@@ -3975,15 +4136,17 @@
       if (qCountEl) qCountEl.textContent = `Mostrando ${rncGrupos.length} de ${rncGruposAll.length} lote(s)`;
       document.getElementById('rnc-list').innerHTML = rncGrupos.length ? rncGrupos.map(grupo => {
         const r = grupo[0];
+        const fornNome = state.fornecedores.find(f => f.id === r.fornecedorId)?.nome || 'Fornecedor não informado';
         const pesoTotal = grupo.reduce((sum, x) => sum + (Number(x.pesoLiquido) || 0), 0);
         const ressalvas = [...new Set(grupo.map(x => x.laudo?.ressalva).filter(Boolean))].join(' | ');
         return `
         <div class="p-3 border rounded-lg ${r.statusQualidade.includes('Reprovado') ? 'bg-red-50 border-red-300' : (r.statusQualidade === 'Liberado com Ressalvas' ? 'bg-amber-50 border-amber-300' : 'bg-emerald-50 border-emerald-200')}">
-          <div class="flex justify-between font-bold"><span>${escapeHTML(r.produto)} — Lote ${escapeHTML(r.lote)}${grupo.length > 1 ? ` (${grupo.length} cargas • ${pesoTotal.toLocaleString('pt-BR')} kg)` : ''} (${escapeHTML(r.laudo.lab)})</span><span>${escapeHTML(r.statusQualidade)}</span></div>
+          <div class="flex justify-between font-bold"><span>${escapeHTML(r.produto)} — Lote ${escapeHTML(r.lote || 'Não informado')}${grupo.length > 1 ? ` (${grupo.length} cargas • ${pesoTotal.toLocaleString('pt-BR')} kg)` : ''} (${escapeHTML(r.laudo.lab)})</span><span>${escapeHTML(r.statusQualidade)}</span></div>
+          <div class="text-xs text-gray-700 mt-0.5">🏭 Fornecedor: ${escapeHTML(fornNome)}</div>
           <div class="text-xs font-semibold text-emerald-900 mt-1">⚖️ Lei / Enquadramento MAPA: ${escapeHTML(formatNormaMAPA(r.norma))}</div>
           ${formatMinimosMAPA(r.norma) ? `<div class="text-[11px] text-emerald-800 mt-0.5">📏 ${escapeHTML(formatMinimosMAPA(r.norma))}</div>` : ''}
           ${ressalvas ? `<div class="text-xs font-semibold text-amber-900 mt-1">⚠️ Ressalva: ${escapeHTML(ressalvas)}</div>` : ''}
-          <div class="text-xs mt-1">${r.laudo.conformidades.map(c => `${escapeHTML(c.param)}: ${escapeHTML(c.real)} (${c.ok === true ? 'OK' : c.ok === false ? 'FORA' : 'PEND.'})`).join(' | ')}</div>
+          <div class="text-xs mt-1">${ensureConformidadesComplete(r).map(c => `${escapeHTML(c.param)}: ${escapeHTML(c.real)} (${c.ok === true ? 'OK' : c.ok === false ? 'FORA' : c.ok === 'info' ? 'INFO' : 'PEND.'})`).join(' | ')}</div>
         </div>`;
       }).join('') : '<p class="opacity-70">Nenhum laudo auditado ainda.</p>';
 
@@ -4473,6 +4636,15 @@
       return NORMA_MAPA_MINIMOS[norma] || '';
     }
 
+    function getLoteAuditGroupKey(r) {
+      const loteNorm = String(r.lote || '').trim().replace(/\s+/g, ' ').toUpperCase();
+      if (!loteNorm) return `SEM-LOTE||${r.id || generateId('r')}`;
+      const fornNorm = String(r.fornecedorId || '').trim().toUpperCase();
+      const prodNorm = String(r.produto || '').trim().replace(/\s+/g, ' ').toUpperCase();
+      const normaNorm = String(r.norma || '').trim().toUpperCase();
+      return `${fornNorm}||${prodNorm}||${normaNorm}||${loteNorm}`;
+    }
+
     function renderPrintQualidadePareceres() {
       const container = document.getElementById('print-qualidade-pareceres');
       if (!container) return;
@@ -4483,10 +4655,10 @@
         return;
       }
 
-      // Agrupar / unificar por lote
+      // Agrupar / unificar por fornecedor + produto + norma + lote
       const gruposPorLote = {};
       auditados.forEach(r => {
-        const key = (r.lote || 'SEM-LOTE').trim().toUpperCase();
+        const key = getLoteAuditGroupKey(r);
         if (!gruposPorLote[key]) gruposPorLote[key] = [];
         gruposPorLote[key].push(r);
       });
@@ -4499,8 +4671,8 @@
           : (r.statusQualidade === 'Liberado com Ressalvas' ? 'bg-amber-600' : 'bg-red-700');
         const badge = `<span class="px-2.5 py-1 rounded ${badgeColor} text-white text-xs font-bold">${escapeHTML(r.statusQualidade)}</span>`;
 
-        const conformidades = r.laudo.conformidades || [];
-        const avaliados = conformidades.filter(c => c.ok !== null);
+        const conformidades = ensureConformidadesComplete(r);
+        const avaliados = conformidades.filter(c => c.ok === true || c.ok === false);
         const reprovados = avaliados.filter(c => c.ok === false);
         const glosaTotal = grupo.reduce((sum, x) => sum + (x.laudo?.glosaFinanceira || 0), 0);
 
@@ -4538,7 +4710,7 @@
         return `
           <div class="card p-4 shadow-sm">
             ${meta}
-            ${renderComplianceTableHtml(evalRes, `📋 Parecer Registrado — Lote ${escapeHTML(r.lote)}${grupo.length > 1 ? ` (Unificado: ${grupo.length} cargas)` : ''}`, badge)}
+            ${renderComplianceTableHtml(evalRes, `📋 Parecer Registrado — Lote ${escapeHTML(r.lote || 'Não informado')}${grupo.length > 1 ? ` (Unificado: ${grupo.length} cargas)` : ''}`, badge)}
           </div>
         `;
       }).join('');
